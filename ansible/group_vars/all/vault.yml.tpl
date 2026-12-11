@@ -33,3 +33,5 @@ vault_r2_access_key_id: |-
   {{ op://Infra/hinfra ansible vault/vault_r2_access_key_id }}
 vault_r2_secret_access_key: |-
   {{ op://Infra/hinfra ansible vault/vault_r2_secret_access_key }}
+vault_ghcr_charts_token: |-
+  {{ op://Infra/hinfra ansible vault/vault_ghcr_charts_token }}

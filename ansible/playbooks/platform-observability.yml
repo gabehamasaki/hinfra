@@ -1,5 +1,6 @@
 ---
 # Aplica secrets de monitoring, platform-root e Applications de plataforma.
+# O chart kube-prometheus-stack e os manifests extras são do ArgoCD (Application monitoring).
 # Uso (webhook fora do Git):
 #   DISCORD=$(cat ../.secrets/discord-webhook.url)
 #   GRAFANA=$(cat ../.secrets/grafana-admin-password.txt)
@@ -18,47 +19,6 @@
     KUBECONFIG: "{{ k3s_kubeconfig }}"
   roles:
     - observability_secrets
-
-  tasks:
-    - name: Adicionar repo Helm prometheus-community
-      kubernetes.core.helm_repository:
-        name: prometheus-community
-        repo_url: https://prometheus-community.github.io/helm-charts
-
-    - name: Copiar values do kube-prometheus-stack para a VPS
-      ansible.builtin.copy:
-        src: "{{ playbook_dir }}/../../platform/observability/values.yaml"
-        dest: /tmp/kube-prometheus-values.yaml
-        mode: "0600"
-
-    - name: Instalar kube-prometheus-stack (até o Git remoto ter platform/observability)
-      kubernetes.core.helm:
-        name: kube-prometheus-stack
-        chart_ref: prometheus-community/kube-prometheus-stack
-        chart_version: "{{ kube_prometheus_stack_chart_version }}"
-        release_namespace: "{{ monitoring_namespace }}"
-        create_namespace: true
-        values_files:
-          - /tmp/kube-prometheus-values.yaml
-        wait: true
-        wait_timeout: 10m0s
-
-    - name: Copiar manifestos extras de monitoring
-      ansible.builtin.copy:
-        src: "{{ playbook_dir }}/../../platform/observability/manifests/"
-        dest: /tmp/monitoring-manifests/
-        mode: "0600"
-
-    - name: Aplicar extras de monitoring (Kustomize)
-      ansible.builtin.command:
-        argv:
-          - kubectl
-          - apply
-          - -k
-          - /tmp/monitoring-manifests
-      environment:
-        KUBECONFIG: "{{ k3s_kubeconfig }}"
-      changed_when: true
 
 - name: Registrar platform-root e Applications no ArgoCD (kubeconfig local)
   hosts: localhost

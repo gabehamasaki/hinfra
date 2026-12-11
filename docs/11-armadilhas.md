@@ -478,7 +478,7 @@ Problemas recorrentes ao subir projetos api+web — detalhes e ordem de deploy e
 
 **Causa.** O `helm pull` baixa o `index.yaml` inteiro do repositório antes do chart. O do `prometheus-community` tem 6,3 MB e esta VPS recebe do GitHub Pages a ~126 KB/s — só o índice leva ~50 s, e o helm embutido no repo-server desiste em 120 s. Não é DNS, não é IPv6 (o pod só tem `::1`) e não é CPU: o mesmo `helm pull` contra `ghcr.io` leva 3 s.
 
-**Correção.** Usar origem que dispense o `index.yaml` — chart espelhado como OCI, ou versionado no próprio repo. Aumentar `ARGOCD_EXEC_TIMEOUT` não resolve: o timeout de 120 s é do cliente HTTP dentro do helm.
+**Correção.** Usar origem que dispense o `index.yaml`. Aqui o chart é espelhado como OCI no GHCR (workflow `mirror-chart`). Aumentar `ARGOCD_EXEC_TIMEOUT` não resolve: o timeout de 120 s é do cliente HTTP dentro do helm.
 
 ---
 

@@ -64,17 +64,17 @@
       kubectl -n {{ argocd_namespace }} delete secret argocd-initial-admin-secret
   when: argocd_admin_secret.resources | length > 0
 
-- name: Renderizar Secret do repo Helm prometheus-community
+- name: Renderizar Secret do repo OCI ghcr-charts
   ansible.builtin.template:
-    src: argocd-repo-prometheus-helm.yaml.j2
-    dest: /tmp/argocd-repo-prometheus-helm.yaml
+    src: argocd-repo-ghcr-charts.yaml.j2
+    dest: /tmp/argocd-repo-ghcr-charts.yaml
     mode: "0600"
   when: hinfra_deploy_platform_root | bool
 
-- name: Registrar repo Helm prometheus-community no ArgoCD
+- name: Registrar repo OCI ghcr-charts no ArgoCD
   kubernetes.core.k8s:
     state: present
-    src: /tmp/argocd-repo-prometheus-helm.yaml
+    src: /tmp/argocd-repo-ghcr-charts.yaml
   when: hinfra_deploy_platform_root | bool
 
 - name: Credencial do ArgoCD pro repo hinfra (plataforma / platform-root)
