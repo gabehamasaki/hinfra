@@ -30,11 +30,10 @@ spec:
     server: https://kubernetes.default.svc
     namespace: monitoring
   syncPolicy:
-    # prune desligado até confirmar que o ArgoCD adotou o release Helm do Ansible
-    # sem recriar nada; só então ligar.
-    automated:
-      prune: false
-      selfHeal: true
+    # Sync MANUAL na primeira adoção do release Helm do Ansible: rode
+    # `argocd app diff monitoring` e só então `argocd app sync monitoring`.
+    # Depois de confirmar que nada foi recriado, restaurar em outro PR:
+    #   automated: { prune: false, selfHeal: true }
     syncOptions:
       - CreateNamespace=true
       - ServerSideApply=true
