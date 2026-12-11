@@ -64,8 +64,6 @@ monitoring_namespace: monitoring
 # Dono do GHCR onde os charts são espelhados (workflow mirror-chart).
 ghcr_charts_owner: gabehamasaki
 
-# kube-prometheus-stack (prometheus-community). Versão pinada — não usar "*".
-kube_prometheus_stack_chart_version: "70.2.1"
 
 k3s_kubeconfig: /etc/rancher/k3s/k3s.yaml
 k3s_backup_dir: /var/backups/k3s

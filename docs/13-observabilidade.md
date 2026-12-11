@@ -31,15 +31,18 @@ No console (`argocd.<infra_domain>`), filtre por label **`hinfra.layer=platform`
 
 | Application | O que sincroniza |
 | --- | --- |
-| `monitoring` | Kustomize em `platform/observability/` — middleware tailnet, alertmanager-discord, PodMonitor do cert-manager |
+| `monitoring` | Chart `kube-prometheus-stack` (OCI no GHCR) + Kustomize em `platform/observability/` — middleware tailnet, alertmanager-discord, PodMonitor do cert-manager |
 
-### Por que o chart não está no ArgoCD
+### Como o chart chega ao ArgoCD
 
-O `kube-prometheus-stack` é instalado pelo **Helm via Ansible**, não pelo Application.
+O `kube-prometheus-stack` vem de um **espelho OCI privado** em `ghcr.io/gabehamasaki/charts`, e não do repositório Helm do prometheus-community. O `helm pull` do repo-server precisa do `index.yaml` do prometheus-community (6,3 MB), que desta VPS leva ~50 s por vir do GitHub Pages a ~126 KB/s; somado ao tarball, passa do timeout de 120 s e o Application trava em `Unknown`. O mesmo pull contra `ghcr.io` leva 3 s.
 
-O `helm pull` precisa do `index.yaml` do `prometheus-community` (6,3 MB) antes de pegar o chart. Desta VPS o GitHub Pages entrega a ~126 KB/s, então só o índice leva ~50 s; somado ao tarball, passa do timeout de 120 s do helm embutido no repo-server e o Application trava em `Unknown` com `context deadline exceeded`. O mesmo `helm pull` contra `ghcr.io` leva 3 s — é a rota até o Pages que é lenta, não o cluster.
+Para atualizar a versão do chart:
 
-Para trazer o chart de volta ao GitOps, escolha uma origem que não dependa do `index.yaml`: espelhar o chart no seu GHCR como OCI, ou versionar o chart em `platform/observability/charts/` (6,7 MB, 321 arquivos).
+1. Rode o workflow `mirror-chart` (Actions) com a nova versão.
+2. Troque `targetRevision` do chart em `clusters/production/platform-apps/monitoring-app.yaml`.
+
+O ArgoCD lê o GHCR com o PAT `read:packages` guardado em `vault_ghcr_charts_token` (Secret `repo-ghcr-charts`, criado pelo role `argocd`).
 
 O `argocd-cm` mantém `kustomize.buildOptions: --enable-helm` para paths que usem `helmCharts` no Kustomize.
 
@@ -48,8 +51,7 @@ Cert-manager, Sealed Secrets, KEDA e o próprio ArgoCD **continuam só no Ansibl
 ## Instalar ou atualizar
 
 1. **Secrets** (uma vez ou ao rotacionar): role `observability_secrets` no playbook Ansible.
-2. **Chart e values**: `ansible/playbooks/platform-observability.yml` aplica o `kube-prometheus-stack` com [`platform/observability/values.yaml`](../platform/observability/values.yaml).
-3. **Manifests extras**: commit no repo `hinfra` → o ArgoCD sincroniza (~3 min).
+2. **Chart, values e manifests extras**: commit no repo `hinfra` → o ArgoCD sincroniza (~3 min). Values em [`platform/observability/values.yaml`](../platform/observability/values.yaml).
 
 ```bash
 cd ansible
@@ -57,7 +59,7 @@ script -qec "ansible-playbook -i inventory/hosts.ini site.yml \
   --private-key ../.secrets/vps-1_deploy_ed25519" /dev/null
 ```
 
-Alterar thresholds ou recursos: edite [`platform/observability/values.yaml`](../platform/observability/values.yaml) e rode o playbook de novo.
+Alterar thresholds ou recursos: edite [`platform/observability/values.yaml`](../platform/observability/values.yaml) e faça commit.
 
 ## Canais de alerta
 

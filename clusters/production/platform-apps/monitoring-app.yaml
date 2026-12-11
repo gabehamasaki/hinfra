@@ -9,19 +9,29 @@ metadata:
     - resources-finalizer.argocd.argoproj.io
 spec:
   project: platform
-  # Só os manifests extras. O chart kube-prometheus-stack é instalado pelo Ansible
-  # porque a VPS baixa o index.yaml do prometheus-community a ~126 KB/s e o
-  # helm do repo-server desiste em 120s — ver docs/13-observabilidade.md.
-  source:
-    repoURL: https://github.com/gabehamasaki/hinfra.git
-    targetRevision: main
-    path: platform/observability
+  # Chart espelhado no GHCR como OCI (workflow mirror-chart): o helm do repo-server
+  # não baixa a tempo o index.yaml do prometheus-community — ver docs/11-armadilhas.md.
+  sources:
+    - repoURL: ghcr.io/gabehamasaki/charts
+      chart: kube-prometheus-stack
+      targetRevision: "70.2.1"
+      helm:
+        releaseName: kube-prometheus-stack
+        valueFiles:
+          - $values/platform/observability/values.yaml
+    - repoURL: https://github.com/gabehamasaki/hinfra.git
+      targetRevision: main
+      ref: values
+    # Manifests extras (middleware tailnet, alertmanager-discord, PodMonitor)
+    - repoURL: https://github.com/gabehamasaki/hinfra.git
+      targetRevision: main
+      path: platform/observability
   destination:
     server: https://kubernetes.default.svc
     namespace: monitoring
   syncPolicy:
-    # prune desligado: os recursos do release Helm ainda carregam o tracking-id
-    # deste Application, então prune apagaria o kube-prometheus-stack inteiro.
+    # prune desligado até confirmar que o ArgoCD adotou o release Helm do Ansible
+    # sem recriar nada; só então ligar.
     automated:
       prune: false
       selfHeal: true
