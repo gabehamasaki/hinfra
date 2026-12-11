@@ -11,7 +11,7 @@ spec:
   description: Serviços de plataforma geridos pelo repo hinfra (ex. observabilidade)
   sourceRepos:
     - https://github.com/gabehamasaki/hinfra.git
-    - https://prometheus-community.github.io/helm-charts
+    - ghcr.io/gabehamasaki/charts
   destinations:
     - namespace: monitoring
       server: https://kubernetes.default.svc

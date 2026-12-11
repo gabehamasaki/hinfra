@@ -61,6 +61,9 @@ cert_manager_namespace: cert-manager
 sealed_secrets_namespace: kube-system
 monitoring_namespace: monitoring
 
+# Dono do GHCR onde os charts são espelhados (workflow mirror-chart).
+ghcr_charts_owner: gabehamasaki
+
 # kube-prometheus-stack (prometheus-community). Versão pinada — não usar "*".
 kube_prometheus_stack_chart_version: "70.2.1"
 
