@@ -134,7 +134,7 @@ kubectl annotate application root-app -n argocd argocd.argoproj.io/refresh=hard 
 
 ## Ajustes de recursos
 
-Numa máquina de 2 vCPU, componentes não usados foram desligados:
+Numa máquina de 4 vCPU, componentes não usados foram desligados:
 
 ```yaml
 dex:

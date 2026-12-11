@@ -68,7 +68,7 @@ Alterar thresholds ou recursos: edite [`platform/observability/values.yaml`](../
 | Backup k3s (systemd) | Falha no script; sucesso opcional via healthchecks.io |
 | Externo (recomendado) | Uptime em URLs públicas `*.<apps_domain>` — não substitui alertas in-cluster |
 
-Prometheus usa scrape de **60s** e retention de **7 dias** para caber em 2 vCPU.
+Prometheus usa scrape de **60s** e retention de **7 dias** para caber em 4 vCPU (CPU segue sendo o limite real).
 
 ## Testar alertas
 

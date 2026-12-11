@@ -13,7 +13,7 @@ Três serviços compartilhados por todos os projetos, mais o motor de autoscalin
 
 Cada projeto novo ganha seu **banco** dentro do Postgres, seu **prefixo de chaves** no Valkey e seu **bucket** no RustFS — não uma instância própria de cada coisa.
 
-Uma instância por projeto multiplicaria RAM e CPU a cada projeto adicionado, o que não cabe em 2 vCPU / 8 GB. O custo dessa escolha é menos isolamento: um projeto que derrube o Postgres derruba todos. Para o porte atual (projetos pessoais), o trade-off compensa.
+Uma instância por projeto multiplicaria RAM e CPU a cada projeto adicionado, o que não cabe em 4 vCPU / 16 GB. O custo dessa escolha é menos isolamento: um projeto que derrube o Postgres derruba todos. Para o porte atual (projetos pessoais), o trade-off compensa.
 
 ## Preparado para réplicas em múltiplos servidores
 
@@ -227,7 +227,7 @@ Está como `.example` de propósito — não ativo por padrão.
 
 ### Vale a pena hoje?
 
-Provavelmente não, e é honesto dizer. Com o cluster inteiro consumindo ~2,9 GB dos 8 GB e ~9% de CPU, os três serviços de dados somam algo em torno de 400–500 MB. Desligá-los à noite economiza pouco e adiciona uma classe de falha ("por que a aplicação não conecta?" — porque são 23h).
+Provavelmente não, e é honesto dizer. Com o cluster inteiro consumindo ~2,9 GB dos 16 GB e ~9% de CPU, os três serviços de dados somam algo em torno de 400–500 MB. Desligá-los à noite economiza pouco e adiciona uma classe de falha ("por que a aplicação não conecta?" — porque são 23h).
 
 A motivação original era Kafka, que ficou fora. O KEDA está instalado para quando aparecer uma carga que realmente justifique — e aí o mecanismo já existe, documentado e pronto.
 
