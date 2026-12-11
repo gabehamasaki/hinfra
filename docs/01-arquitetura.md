@@ -42,7 +42,7 @@ Uma consequência prática: nenhum componente é gerenciado pelas duas camadas a
 
 | Decisão | Por quê |
 | --- | --- |
-| **k3s** em vez de kubeadm | 2 vCPU / 8 GB não comporta o overhead de um control plane completo. O k3s já traz Traefik, local-path e containerd num binário só. |
+| **k3s** em vez de kubeadm | 4 vCPU / 16 GB ainda não comporta confortavelmente o overhead de um control plane completo. O k3s já traz Traefik, local-path e containerd num binário só. |
 | **Tailscale** como rede entre servidores | A API do Kubernetes (6443) nunca fica exposta à internet. Workers futuros entram por uma rede privada independente do provedor — não depende da rede interna da Hostinger, então funciona com VPS de qualquer lugar. |
 | **DNS-01** (e não HTTP-01) no cert-manager | Não depende da porta 80 nem de o host ser alcançável de fora. É o que permite emitir certificado válido para serviços que só existem dentro da tailnet. |
 | **App of Apps** no ArgoCD | Um único `Application` raiz observa um diretório; adicionar um projeto é adicionar um arquivo. Sem clicar em nada. |

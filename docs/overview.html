@@ -190,7 +190,7 @@
     <header>
       <h1>Um cluster, duas portas de entrada</h1>
       <p class="lede">
-        Kubernetes numa VPS de 2 vCPU rodando projetos públicos e um plano de controle que
+        Kubernetes numa VPS de 4 vCPU rodando projetos públicos e um plano de controle que
         só existe dentro de uma rede privada. Provisionado por Ansible, operado por GitOps,
         preparado para receber mais servidores sem remontar nada.
       </p>
@@ -202,9 +202,9 @@
       </div>
 
       <dl class="stats">
-        <div class="stat"><dt>CPU</dt><dd>2<small>vCPU</small></dd></div>
-        <div class="stat"><dt>Memória</dt><dd>8<small>GB</small></dd></div>
-        <div class="stat"><dt>Em uso</dt><dd>2,9<small>GB · 36%</small></dd></div>
+        <div class="stat"><dt>CPU</dt><dd>4<small>vCPU</small></dd></div>
+        <div class="stat"><dt>Memória</dt><dd>16<small>GB</small></dd></div>
+        <div class="stat"><dt>Em uso</dt><dd>2,9<small>GB · 18%</small></dd></div>
         <div class="stat"><dt>Disco</dt><dd>96<small>GB · 5%</small></dd></div>
         <div class="stat"><dt>Nodes</dt><dd>1<small>+ workers</small></dd></div>
         <div class="stat"><dt>Applications</dt><dd>5<small>synced</small></dd></div>
@@ -403,7 +403,7 @@
       <div class="decs">
         <div class="dec">
           <h3>k3s, não kubeadm</h3>
-          <p>2 vCPU não comportam um control plane completo. O k3s traz Traefik, storage e
+          <p>4 vCPU ainda não comportam confortavelmente um control plane completo. O k3s traz Traefik, storage e
              containerd num binário só.</p>
         </div>
         <div class="dec">
@@ -433,7 +433,7 @@
         </div>
         <div class="dec">
           <h3>Sem Kafka</h3>
-          <p>Um broker JVM pediria ~1,5 GB de heap — quase um quinto da máquina, disputando com
+          <p>Um broker JVM pediria ~1,5 GB de heap — cerca de um décimo da máquina, disputando com
              todo o resto. Fica para quando houver hardware.</p>
         </div>
         <div class="dec">

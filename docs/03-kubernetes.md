@@ -15,7 +15,7 @@
 
 ## Por que k3s
 
-Um control plane completo via kubeadm (etcd + apiserver + scheduler + controller-manager, cada um em seu pod, mais o CNI e o ingress instalados à parte) consumiria uma fatia grande de uma máquina de 2 vCPU / 8 GB antes de qualquer carga real subir. O k3s entrega o mesmo Kubernetes num binário só, já com Traefik, local-path provisioner e containerd embutidos.
+Um control plane completo via kubeadm (etcd + apiserver + scheduler + controller-manager, cada um em seu pod, mais o CNI e o ingress instalados à parte) consumiria uma fatia grande de uma máquina de 4 vCPU / 16 GB antes de qualquer carga real subir. O k3s entrega o mesmo Kubernetes num binário só, já com Traefik, local-path provisioner e containerd embutidos.
 
 O datastore SQLite é a escolha padrão para servidor único e não impede workers — só HA de control plane. Adicionar um segundo *server* (não agent) exigiria trocar para etcd embutido, o que é uma decisão para quando houver essa necessidade.
 
@@ -65,7 +65,7 @@ PVCs atuais:
 | `rustfs` | `rustfs-logs` | 256 Mi |
 | `valkey` | `valkey` | 512 Mi |
 
-Storage distribuído (Longhorn, ou o modo `distributed` do próprio RustFS) fica fora de escopo enquanto houver um node só — Longhorn em particular é pesado demais para 2 vCPU.
+Storage distribuído (Longhorn, ou o modo `distributed` do próprio RustFS) fica fora de escopo enquanto houver um node só — Longhorn em particular é pesado demais para 4 vCPU.
 
 ## Backup do datastore
 
