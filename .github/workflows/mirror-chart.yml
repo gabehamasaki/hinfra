@@ -1,0 +1,39 @@
+name: mirror-chart
+
+# Espelha charts upstream no GHCR como OCI. O helm do repo-server do ArgoCD
+# não consegue baixar o index.yaml do prometheus-community a tempo (ver docs/11-armadilhas.md).
+on:
+  workflow_dispatch:
+    inputs:
+      chart_version:
+        description: Versão do kube-prometheus-stack a espelhar
+        required: true
+        default: "70.2.1"
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: azure/setup-helm@v4
+
+      - name: Pull from upstream
+        env:
+          CHART_VERSION: ${{ inputs.chart_version }}
+        run: |
+          helm pull kube-prometheus-stack \
+            --repo https://prometheus-community.github.io/helm-charts \
+            --version "$CHART_VERSION"
+
+      - name: Push to GHCR
+        env:
+          CHART_VERSION: ${{ inputs.chart_version }}
+          GH_ACTOR: ${{ github.actor }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          echo "$GH_TOKEN" | helm registry login ghcr.io -u "$GH_ACTOR" --password-stdin
+          helm push "kube-prometheus-stack-${CHART_VERSION}.tgz" "oci://ghcr.io/${OWNER,,}/charts"
