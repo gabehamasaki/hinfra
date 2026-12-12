@@ -47,7 +47,7 @@ cd ansible && script -qec "ansible-playbook -i inventory/hosts.ini site.yml \
 
 ## Restrição de recursos
 
-4 vCPU / 16 GB (KVM 4), node único. Memória tem folga; **CPU segue sendo o limite real** — ~1250m de requests em 4000m (~31%) comprometidos. Toda adição ao cluster precisa de `requests`/`limits` explícitos, e qualquer coisa que peça mais que ~200m de CPU merece justificativa (foi por isso que Kafka ficou de fora e Prometheus segue adiado).
+4 vCPU / 16 GB (KVM 4), node único. Memória tem folga; **CPU segue sendo o limite real** — ~1250m de requests em 4000m (~31%) comprometidos. Toda adição ao cluster precisa de `requests`/`limits` explícitos, e qualquer coisa que peça mais que ~200m de CPU merece justificativa (foi por isso que Kafka ficou de fora; o Prometheus só entrou com requests enxutos, 100m de CPU).
 
 ## Verificar antes de afirmar
 
