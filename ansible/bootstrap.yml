@@ -36,6 +36,16 @@
         state: present
         key: "{{ lookup('file', deploy_pubkey_path) }}"
 
+    # Chaves publicas de operadores humanos (nao sao segredo). Append-only: sem `exclusive`,
+    # o Ansible nunca remove chaves existentes do authorized_keys.
+    - name: Autorizar chaves publicas extras de operadores
+      ansible.posix.authorized_key:
+        user: "{{ deploy_user }}"
+        state: present
+        key: "{{ item }}"
+      loop:
+        - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPW0OsIMXu2dSo1biTeA5XK5SUDk617Mu/R2cEPgrYgu hamasaki@wsl"
+
     - name: Sudoers do deploy (NOPASSWD - necessário pra automação não-interativa do Ansible)
       ansible.builtin.copy:
         dest: /etc/sudoers.d/90-deploy
