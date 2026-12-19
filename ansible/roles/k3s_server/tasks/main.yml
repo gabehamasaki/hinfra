@@ -13,6 +13,19 @@
   args:
     creates: /usr/local/bin/k3s
 
+# secrets-encryption foi ligado em 2026-12-19 via scripts/k3s-secrets-encryption.sh.
+# Persistido aqui para o k3s manter a flag (config.yaml) em reinstalacoes/upgrades.
+# Idempotente: se a linha ja existe, nada muda e o k3s nao reinicia.
+- name: Persistir secrets-encryption no config do k3s
+  ansible.builtin.lineinfile:
+    path: /etc/rancher/k3s/config.yaml
+    line: "secrets-encryption: true"
+    regexp: "^secrets-encryption:"
+    create: true
+    owner: root
+    group: root
+    mode: "0600"
+
 - name: Ajustar MTU do flannel.1 (evita fragmentação sobre WireGuard/tailscale0)
   ansible.builtin.command: ip link set dev flannel.1 mtu {{ k3s_flannel_mtu }}
   register: mtu_result

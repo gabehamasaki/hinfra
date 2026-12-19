@@ -25,8 +25,8 @@ systemctl restart k3s
 until k3s kubectl get --raw /readyz >/dev/null 2>&1; do sleep 2; done
 echo "API back after $(( $(date +%s) - T0 ))s"
 
-echo "[4/6] status"
-k3s secrets-encrypt status
+echo "[4/6] status (retry: the server answers 500 until the runtime core is ready)"
+for i in $(seq 1 30); do k3s secrets-encrypt status && break; sleep 5; done
 
 echo "[5/6] reencrypt existing secrets"
 k3s secrets-encrypt rotate-keys
