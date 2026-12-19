@@ -82,6 +82,7 @@ configs:
   cm:
     # Kustomize helmCharts em platform/observability exige --enable-helm no repo-server.
     kustomize.buildOptions: --enable-helm
+    exec.enabled: "false"   # terminal web do ArgoCD desligado explicitamente (security.md R4; ja e o padrao do chart)
   params:
     server.insecure: true   # TLS é terminado no Ingress (Traefik), não no próprio ArgoCD server
     controller.repo.server.timeout.seconds: "600"
