@@ -86,3 +86,22 @@
             mode: "0600"
           no_log: true
           diff: false
+
+- name: kubectl oficial conferido por sha256
+  when: openbot_kubectl_version | length > 0
+  block:
+    - name: kubectl atual
+      ansible.builtin.stat: {path: /usr/local/bin/kubectl, follow: false}
+      register: _kubectl
+    - name: Remover o symlink do k3s (get_url nao pode escrever atraves dele)
+      ansible.builtin.file: {path: /usr/local/bin/kubectl, state: absent}
+      when: _kubectl.stat.islnk | default(false)
+    - name: Baixar kubectl
+      ansible.builtin.get_url:
+        url: "https://dl.k8s.io/release/{{ openbot_kubectl_version }}/bin/linux/amd64/kubectl"
+        dest: /usr/local/bin/kubectl
+        checksum: "sha256:{{ openbot_kubectl_sha256 }}"
+        owner: root
+        group: root
+        mode: "0755"
+
