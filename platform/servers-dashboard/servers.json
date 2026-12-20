@@ -328,7 +328,7 @@
             "uid": "prometheus"
           },
           "refId": "A",
-          "expr": "sum by (namespace) (kube_pod_status_phase{job=~\"${server:raw}\",phase=\"Running\"})",
+          "expr": "sum by (namespace) (kube_pod_status_phase{job=~\"${server:raw}\",phase=\"Running\"} unless on(job) (time() - node_textfile_mtime_seconds{job=\"tsukuyomi-node\"} > 180))",
           "legendFormat": "{{namespace}}",
           "instant": true
         }
@@ -373,7 +373,7 @@
             "uid": "prometheus"
           },
           "refId": "A",
-          "expr": "sum by (namespace) (increase(kube_pod_container_status_restarts_total{job=~\"${server:raw}\"}[$__range]))",
+          "expr": "sum by (namespace) (increase(kube_pod_container_status_restarts_total{job=~\"${server:raw}\"}[$__range]) unless on(job) (time() - node_textfile_mtime_seconds{job=\"tsukuyomi-node\"} > 180))",
           "legendFormat": "{{namespace}}",
           "instant": true
         }

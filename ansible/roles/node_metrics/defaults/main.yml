@@ -3,5 +3,6 @@
 node_metrics_enabled: false
 node_metrics_listen_address: ""   # IP 100.x da tailnet do próprio host
 node_metrics_port: 9100
+node_metrics_scrape_from: ""     # IP da tailnet de quem coleta; única origem liberada no ufw
 node_metrics_version: "1.13.1"
 node_metrics_sha256: 5c00c5234f1ee45900b25539a5a0ab82146a098c15c16a4ec3bc855b597a6477

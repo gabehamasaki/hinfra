@@ -6,6 +6,21 @@
       ansible.builtin.assert:
         that: node_metrics_listen_address is match('^100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.[0-9]+\.[0-9]+$')
 
+    - name: Exigir origem da coleta na tailnet
+      ansible.builtin.assert:
+        that: node_metrics_scrape_from is match('^100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.[0-9]+\.[0-9]+$')
+
+    # Hosts standalone só liberam 22/6443 no ufw; sem esta regra a coleta não passa.
+    - name: UFW - liberar a porta só para o coletor, na interface da tailnet
+      community.general.ufw:
+        rule: allow
+        interface: tailscale0
+        direction: in
+        from_ip: "{{ node_metrics_scrape_from }}"
+        port: "{{ node_metrics_port | string }}"
+        proto: tcp
+        comment: node_metrics
+
     - name: Usuário sem login
       ansible.builtin.user:
         name: node_exporter
