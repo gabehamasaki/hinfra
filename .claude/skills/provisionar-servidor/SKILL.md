@@ -103,3 +103,7 @@ O `site.yml` baixa o kubeconfig para `.secrets/`, reescreve o endereço para o I
 ```bash
 export KUBECONFIG=../.secrets/vps-1.kubeconfig && kubectl get nodes
 ```
+
+## VPS standalone (OpenBot / k3s próprio)
+
+Não use o bootstrap nem o grupo `k3s_cluster`. Grupo `[standalone_k3s]` (e `[openbot_hosts]` para o OpenBot), host_vars em `ansible/inventory/host_vars/<host>.yml`, sempre `--limit <host>`, primeiro `--check --diff`. Antes de mexer em ssh/ufw/tailscale arme um `systemd-run --on-active=15m ufw limit 22/tcp` no host e valide numa sessão nova. Sem o `vault.yml` local, aponte `ANSIBLE_VAULT_PASSWORD_FILE` para um arquivo com qualquer texto e exporte `LC_ALL=C.UTF-8`. Detalhes: `docs/04-ansible.md` (seção "VPS standalone").

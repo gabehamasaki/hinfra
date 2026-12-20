@@ -1,0 +1,6 @@
+---
+# Só recarrega o systemd. O `restart openbot` é sempre deliberado (operador): reiniciar o
+# serviço derruba as sessões em andamento.
+- name: daemon-reload
+  ansible.builtin.systemd:
+    daemon_reload: true

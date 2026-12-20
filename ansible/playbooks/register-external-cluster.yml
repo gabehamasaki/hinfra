@@ -1,0 +1,20 @@
+---
+# Registra um cluster standalone no ArgoCD da vps-1 (gera o SealedSecret; não aplica na vps-1).
+#   ansible-playbook playbooks/register-external-cluster.yml -e target_host=<host> \
+#     -e sealed_out=/caminho/clusters/production/apps/cluster-<host>.sealed.yaml
+# Requer KUBECONFIG apontando para a vps-1 (só para o kubeseal buscar o certificado público).
+- name: Gerar o SealedSecret do cluster externo
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: false
+  vars:
+    api_url: "https://{{ hostvars[target_host].ansible_host }}:6443"
+  tasks:
+    - name: Executar o script de registro (nenhum segredo passa pelo Ansible)
+      ansible.builtin.command: >-
+        {{ playbook_dir }}/../../scripts/argocd-register-external-cluster.sh
+        {{ target_host }} {{ hostvars[target_host].ansible_user }}@{{ hostvars[target_host].ansible_host }}
+        {{ api_url }} {{ sealed_out }}
+      args:
+        creates: "{{ sealed_out }}"

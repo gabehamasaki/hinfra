@@ -1,0 +1,8 @@
+---
+# Copie para ansible/inventory/host_vars/<host>.yml (gitignored). Valores específicos do host.
+tailscale_tags: "tag:<TAG_NA_ACL>"       # precisa existir em tagOwners e ter grants na ACL
+k3s_cluster_cidr: 10.52.0.0/16           # diferente da vps-1 (10.42/10.43)
+k3s_service_cidr: 10.53.0.0/16
+common_locked_users: [ubuntu]            # conta padrão da imagem de nuvem
+# Segredo da tailnet: NUNCA aqui. Só no 1o join, e vindo do 1Password em runtime:
+#   -e tailscale_authkey="$(op read op://<cofre>/<item>/credential)"

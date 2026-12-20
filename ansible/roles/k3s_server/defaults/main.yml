@@ -1,0 +1,9 @@
+---
+# Instalação "clássica" (vps-1): flags na linha de comando do instalador.
+k3s_version: ""            # vazio = canal k3s_channel; ex.: v1.36.4+k3s1 fixa a versão
+k3s_kubeconfig_mode: "644"
+k3s_fetch_kubeconfig: true # baixa o kubeconfig para .secrets/ (gitignored)
+
+# Instalação standalone: se não vazio, VIRA o /etc/rancher/k3s/config.yaml e o instalador
+# usa só --config. Veja ansible/inventory/host_vars.example.yml.
+k3s_config: {}

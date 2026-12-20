@@ -10,3 +10,14 @@ k3s_agents
 
 [k3s_cluster:vars]
 ansible_user=deploy
+
+# VPS standalone (k3s próprio, sem tráfego web público). Grupo FORA do k3s_cluster: o
+# site.yml da vps-1 nunca as alcança. Valores do host em inventory/host_vars/<host>.yml.
+[standalone_k3s]
+# standalone-1 ansible_host=<TAILNET_IP> tailscale_hostname=<NOME_NA_TAILNET>
+
+[openbot_hosts]
+# standalone-1
+
+[standalone_k3s:vars]
+ansible_user=deploy

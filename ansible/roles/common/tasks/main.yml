@@ -2,7 +2,7 @@
 - name: Atualizar cache de pacotes e fazer upgrade
   ansible.builtin.apt:
     update_cache: true
-    upgrade: safe
+    upgrade: "{{ 'safe' if common_apt_upgrade | bool else 'no' }}"
     cache_valid_time: 3600
 
 - name: Instalar pacotes base
@@ -18,6 +18,12 @@
       - python3-jsonpatch
     state: present
 
+- name: Instalar unattended-upgrades (opcional, ver common_unattended_upgrades)
+  ansible.builtin.apt:
+    name: unattended-upgrades
+    state: present
+  when: common_unattended_upgrades | bool
+
 # Conferido antes de qualquer regra de firewall: escrever uma allowlist a partir de uma
 # lista desatualizada deixaria visitantes legítimos de fora.
 - name: Consultar os ranges atuais da Cloudflare
@@ -32,7 +38,9 @@
   # o assert abaixo simplesmente não roda quando a consulta não completa.
   failed_when: false
   changed_when: false
-  when: cloudflare_ip_ranges_verify | bool
+  when:
+    - cloudflare_ip_ranges_verify | bool
+    - ufw_cloudflare_http | bool
 
 - name: Exigir que a lista versionada de ranges bata com a da Cloudflare
   ansible.builtin.assert:
@@ -47,6 +55,7 @@
     success_msg: Lista de ranges da Cloudflare em dia.
   when:
     - cloudflare_ip_ranges_verify | bool
+    - ufw_cloudflare_http | bool
     - cloudflare_ips_api.status | default(0) == 200
 
 - name: UFW - política padrão (deny incoming, allow outgoing)
@@ -69,6 +78,7 @@
     rule: limit
     port: "22"
     proto: tcp
+  when: ufw_ssh_public | bool
 
 # 80/443 só da Cloudflare. É isso que impede um atacante de contornar o proxy batendo
 # direto no IP de origem — sem esta regra, o WAF e o anti-DDoS da Cloudflare viram
@@ -80,6 +90,7 @@
     proto: tcp
     from_ip: "{{ item.0 }}"
   loop: "{{ (cloudflare_ip_ranges_v4 + cloudflare_ip_ranges_v6) | product(['80', '443']) | list }}"
+  when: ufw_cloudflare_http | bool
 
 # Regra de ufw é aditiva: as regras abertas criadas por versões anteriores deste role
 # continuariam valendo em paralelo às acima, e a allowlist não teria efeito nenhum.
@@ -93,12 +104,37 @@
   loop:
     - "80"
     - "443"
+  when: ufw_cloudflare_http | bool
 
 - name: UFW - liberar tudo na interface tailscale0 (tráfego de cluster/API)
   community.general.ufw:
     rule: allow
     interface: tailscale0
     direction: in
+  when: ufw_tailscale_ports == 'all'
+
+# Defesa em profundidade para hosts fora do cluster principal: só as portas listadas
+# entram pela tailnet, mesmo que a ACL do Tailscale seja trocada por engano.
+- name: UFW - liberar só as portas listadas na interface tailscale0
+  community.general.ufw:
+    rule: allow
+    interface: tailscale0
+    direction: in
+    port: "{{ item | string }}"
+    proto: tcp
+    comment: tailnet
+  loop: "{{ [] if ufw_tailscale_ports == 'all' else ufw_tailscale_ports }}"
+
+# Regras avulsas (cada item = argumentos do módulo ufw), p.ex. 41641/udp do Tailscale ou
+# pods -> apiserver. Vazio por default.
+- name: UFW - regras extras
+  community.general.ufw:
+    rule: "{{ item.rule | default('allow') }}"
+    port: "{{ item.port | string }}"
+    proto: "{{ item.proto | default('tcp') }}"
+    from_ip: "{{ item.from_ip | default('any') }}"
+    comment: "{{ item.comment | default(omit) }}"
+  loop: "{{ ufw_extra_rules }}"
 
 - name: Endurecer parâmetros de rede do kernel (SYN flood, redirects, source routing)
   ansible.posix.sysctl:
@@ -108,6 +144,30 @@
     state: present
     reload: true
   loop: "{{ hardening_sysctl | dict2items }}"
+
+# Contas padrão de imagem de nuvem (ex.: ubuntu) que não devem mais logar: senha travada,
+# shell nologin. Vazio por default.
+- name: Travar contas de nuvem que não são mais usadas
+  ansible.builtin.user:
+    name: "{{ item }}"
+    password_lock: true
+    shell: /usr/sbin/nologin
+  loop: "{{ common_locked_users }}"
+
+- name: Configurar unattended-upgrades (reinício automático e limpeza)
+  ansible.builtin.template:
+    src: 52hinfra-unattended.j2
+    dest: /etc/apt/apt.conf.d/52hinfra-unattended
+    owner: root
+    group: root
+    mode: "0644"
+  when: common_unattended_upgrades | bool
+
+- name: unattended-upgrades habilitado
+  ansible.builtin.systemd:
+    name: unattended-upgrades
+    enabled: true
+  when: common_unattended_upgrades | bool
 
 - name: Configurar as jails do fail2ban
   ansible.builtin.template:

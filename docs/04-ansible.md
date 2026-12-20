@@ -194,3 +194,33 @@ ansible-playbook -i inventory/hosts.ini site.yml
 ```
 
 Para um **cluster separado** (staging, por exemplo), duplique o inventário (`hosts-staging.ini`) com seus próprios grupos e crie um `clusters/staging/` no repositório. Os roles são os mesmos.
+
+## VPS standalone (k3s próprio, tailnet-only, ex.: OpenBot hospedado)
+
+Para uma VPS que **não** entra no cluster da vps-1 (outro k3s, sem tráfego web público), o inventário ganha o grupo `[standalone_k3s]` — fora de `k3s_cluster`, então o `site.yml` da vps-1 nunca a alcança. Os mesmos roles servem; o que muda são variáveis que vêm **desligadas por default** (a vps-1 não muda):
+
+| Variável | Default | Standalone (`group_vars/standalone_k3s.yml`) |
+|---|---|---|
+| `ufw_ssh_public` | true | false (SSH só pela tailnet) |
+| `ufw_cloudflare_http` | true | false (nenhuma porta web) |
+| `ufw_tailscale_ports` | all | [22, 6443] |
+| `common_unattended_upgrades` | false | true |
+| `common_locked_users` | [] | [ubuntu] (host_vars) |
+| `tailscale_disable_snat` | true | false |
+| `k3s_config` | {} (flags do instalador) | config.yaml com CIDRs próprios, sem Traefik/servicelb, `nodeport-addresses` na tailnet, `secrets-encryption` |
+| `k3s_kubeconfig_mode` | "644" | "0600" |
+| `k3s_fetch_kubeconfig` | true | false (o kubeconfig vai para o cofre) |
+
+Valores do host (tag do Tailscale, CIDRs) ficam em `ansible/inventory/host_vars/<host>.yml` (gitignored; modelo em `inventory/host_vars.example.yml`). A tag precisa existir em `tagOwners` da ACL (modelo em `docs/examples/tailscale-acl.example.hujson`).
+
+```bash
+# sempre com --limit; primeiro o check, depois o apply
+script -qec "ansible-playbook site.yml --check --diff --limit <host> --private-key <chave>" /dev/null
+script -qec "ansible-playbook site.yml --diff --limit <host> --private-key <chave>" /dev/null
+```
+
+**OpenBot hospedado** (grupo `[openbot_hosts]`, role `openbot_host`): drop-in de endurecimento do `openbot.service` (ProtectSystem, BindPaths, InaccessiblePaths do k3s, IPAddressDeny dos CIDRs de pods/services, UMask) e updater só manual. O role nunca reinicia o serviço: depois de mudar o k3s ou o drop-in, `systemctl restart openbot` é um passo deliberado.
+
+**Registro no ArgoCD da vps-1** (`playbooks/register-external-cluster.yml`): cria o ServiceAccount `argocd-manager` no cluster novo e gera só um **SealedSecret** (token e CA nunca saem de `/dev/shm`). Commite o arquivo no repo privado de workloads, junto com o AppProject e a Application do cluster.
+
+Rollback por passo: ufw/ssh/tailscale com `systemd-run --on-active=15m ufw limit 22/tcp` armado antes e parado depois de validar numa sessão nova; drop-ins removendo o arquivo + `daemon-reload`; k3s `k3s-uninstall.sh`.

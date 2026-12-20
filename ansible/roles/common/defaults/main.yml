@@ -33,3 +33,20 @@ hardening_sysctl:
   net.ipv4.conf.all.accept_source_route: 0
   net.ipv4.conf.all.accept_redirects: 0
   net.ipv6.conf.all.accept_redirects: 0
+
+# --- Padrões seguros opcionais (todos mantêm o comportamento da vps-1 por default) ---
+# SSH (22) aberto na interface pública com rate limit. false = SSH só pela tailnet.
+ufw_ssh_public: true
+# 80/443 liberados só para os ranges da Cloudflare. false = nenhuma porta web pública.
+ufw_cloudflare_http: true
+# "all" = tudo que chega pela tailscale0 é aceito. Lista (ex.: [22, 6443]) = só essas portas TCP.
+ufw_tailscale_ports: all
+# Regras avulsas do ufw: lista de {rule, port, proto, from_ip, comment}.
+ufw_extra_rules: []
+# apt upgrade seguro a cada run. false = deixa por conta do unattended-upgrades.
+common_apt_upgrade: true
+# unattended-upgrades instalado, habilitado e com reinício automático às 07:00.
+common_unattended_upgrades: false
+unattended_reboot_time: "07:00"
+# Contas de imagem de nuvem a travar (senha bloqueada + nologin). Ex.: [ubuntu]
+common_locked_users: []

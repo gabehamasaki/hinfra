@@ -1,0 +1,41 @@
+---
+- name: Drop-in de endurecimento do openbot.service
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ openbot_service }}.d"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Escrever 10-hardening.conf
+  ansible.builtin.template:
+    src: 10-hardening.conf.j2
+    dest: "/etc/systemd/system/{{ openbot_service }}.d/10-hardening.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: daemon-reload
+
+- name: Updater manual (R3) - drop-ins que neutralizam os serviços de update
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/{{ item.unit }}.d/10-manual-only.conf"
+    content: "{{ item.content }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - unit: openbot-update.service
+      content: "[Service]\nExecStart=\nExecStart=/bin/true\n"
+    - unit: openbot-update-request.service
+      content: "[Service]\nExecStart=\nExecStart=/bin/rm -f /run/openbot/update-stage /run/openbot/update-install\n"
+  when: openbot_manual_updates_only | bool
+  notify: daemon-reload
+
+- name: Updater manual (R3) - timer e path desabilitados
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: false
+  loop:
+    - openbot-update.timer
+    - openbot-update-request.path
+  when: openbot_manual_updates_only | bool

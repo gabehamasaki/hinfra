@@ -23,17 +23,19 @@
   ansible.builtin.command: tailscale status --json
   register: tailscale_status_raw
   changed_when: false
+  check_mode: false
   failed_when: false
 
 - name: Entrar na tailnet (só se ainda não estiver logado)
   ansible.builtin.command: >
     tailscale up
     --reset
-    --authkey={{ vault_tailscale_authkey }}
+    --authkey={{ tailscale_authkey | default(vault_tailscale_authkey) }}
     --hostname={{ tailscale_hostname }}
     --advertise-tags={{ tailscale_tags }}
     --ssh=false
     --snat-subnet-routes=false
+  no_log: true   # o authkey vai como argumento: nunca no log/diff
   when: >
     tailscale_status_raw.rc != 0
     or (tailscale_status_raw.stdout | from_json).BackendState != "Running"
@@ -50,11 +52,13 @@
 - name: Desligar o SNAT do Tailscale (senão o IPAllowList dos consoles quebra)
   ansible.builtin.command: tailscale set --snat-subnet-routes=false
   changed_when: false
+  when: tailscale_disable_snat | bool
 
 - name: Obter IP tailscale deste host
   ansible.builtin.command: tailscale ip -4
   register: tailscale_ip_result
   changed_when: false
+  check_mode: false
 
 - name: Guardar IP tailscale como fact
   ansible.builtin.set_fact:

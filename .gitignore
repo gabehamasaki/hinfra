@@ -28,3 +28,5 @@ kubeconfig*.yaml
 # pessoal de cada máquina fica de fora.
 .claude/settings.local.json
 scripts/git-filter-repo
+ansible/inventory/host_vars/
+!ansible/inventory/host_vars.example.yml

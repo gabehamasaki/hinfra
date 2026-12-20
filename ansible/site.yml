@@ -25,6 +25,20 @@
   roles:
     - k3s_agent
 
+- name: VPS standalone (k3s próprio, tailnet-only) - sempre com --limit <host>
+  hosts: standalone_k3s
+  become: true
+  roles:
+    - common
+    - tailscale
+    - k3s_server
+
+- name: Endurecimento do OpenBot hospedado (só hosts do grupo openbot_hosts)
+  hosts: openbot_hosts
+  become: true
+  roles:
+    - openbot_host
+
 - name: Componentes de plataforma (só no server, via Helm/kubectl - não pelo ArgoCD)
   hosts: k3s_server
   become: true

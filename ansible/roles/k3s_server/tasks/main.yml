@@ -1,15 +1,40 @@
 ---
+# Hosts standalone (k3s_config não vazio): toda a configuração vive em config.yaml, escrito
+# ANTES da instalação. O k3s só lê o arquivo ao (re)iniciar: mudar isto num host em
+# produção exige `systemctl restart k3s` deliberado, que este role nunca faz sozinho.
+- name: Criar /etc/rancher/k3s (ainda não existe antes da instalação)
+  ansible.builtin.file:
+    path: /etc/rancher/k3s
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: k3s_config | length > 0
+
+- name: Escrever /etc/rancher/k3s/config.yaml a partir de k3s_config
+  ansible.builtin.copy:
+    content: "{{ k3s_config | to_nice_yaml }}"
+    dest: /etc/rancher/k3s/config.yaml
+    owner: root
+    group: root
+    mode: "0600"
+  when: k3s_config | length > 0
+
 - name: Instalar k3s server (bind na tailnet, flannel sobre tailscale0)
   ansible.builtin.shell: |
     set -e
     curl -sfL https://get.k3s.io | \
-      INSTALL_K3S_CHANNEL={{ k3s_channel }} \
+      INSTALL_K3S_CHANNEL={{ k3s_channel }} {% if k3s_version | length > 0 %}INSTALL_K3S_VERSION={{ k3s_version }} {% endif %}\
       sh -s - server \
+    {% if k3s_config | length == 0 %}
       --node-ip {{ tailscale_ip }} \
       --advertise-address {{ tailscale_ip }} \
       --flannel-iface {{ k3s_flannel_iface }} \
       --tls-san {{ tailscale_ip }} \
-      --write-kubeconfig-mode 644
+      --write-kubeconfig-mode {{ k3s_kubeconfig_mode }}
+    {% else %}
+      --config /etc/rancher/k3s/config.yaml
+    {% endif %}
   args:
     creates: /usr/local/bin/k3s
 
@@ -25,12 +50,14 @@
     owner: root
     group: root
     mode: "0600"
+  when: k3s_config | length == 0
 
 - name: Ajustar MTU do flannel.1 (evita fragmentação sobre WireGuard/tailscale0)
   ansible.builtin.command: ip link set dev flannel.1 mtu {{ k3s_flannel_mtu }}
   register: mtu_result
   changed_when: mtu_result.rc == 0
   failed_when: false
+  when: k3s_flannel_mtu | int > 0
 
 - name: Esperar o node ficar Ready
   ansible.builtin.command: k3s kubectl get node {{ ansible_hostname }} -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}'
@@ -39,6 +66,7 @@
   retries: 12
   delay: 5
   changed_when: false
+  check_mode: false
 
 - name: Ler o node-token (usado pelos agents pra fazer join)
   ansible.builtin.slurp:
@@ -54,6 +82,7 @@
     src: /etc/rancher/k3s/k3s.yaml
     dest: "{{ playbook_dir }}/../.secrets/{{ inventory_hostname }}.kubeconfig"
     flat: true
+  when: k3s_fetch_kubeconfig | bool
 
 - name: Ajustar o kubeconfig baixado pra apontar pro IP tailscale (em vez de 127.0.0.1)
   delegate_to: localhost
@@ -62,6 +91,7 @@
     path: "{{ playbook_dir }}/../.secrets/{{ inventory_hostname }}.kubeconfig"
     regexp: 'https://127\.0\.0\.1:6443'
     replace: "https://{{ tailscale_ip }}:6443"
+  when: k3s_fetch_kubeconfig | bool
 
 # O k3s nomeia cluster, contexto e usuário como "default". Além de ser um nome
 # inútil em ferramentas gráficas, dois clusters "default" colidem ao serem
@@ -80,3 +110,4 @@
     - '^(\s*cluster: )default$'
     - '^(\s*user: )default$'
     - '^(current-context: )default$'
+  when: k3s_fetch_kubeconfig | bool

@@ -1,0 +1,4 @@
+---
+# false = não executa `tailscale set --snat-subnet-routes=false` (só a vps-1 precisa,
+# por causa do IPAllowList do Traefik).
+tailscale_disable_snat: true

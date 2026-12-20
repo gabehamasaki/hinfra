@@ -1,0 +1,18 @@
+---
+# Endurecimento do serviço openbot.service num servidor hospedado (OpenBot hosted-server).
+# Roda só em hosts do grupo [openbot_hosts]; nada aqui afeta a vps-1.
+openbot_service: openbot.service
+# CIDRs que o serviço nunca alcança: rede de pods e de services do k3s do próprio host.
+openbot_ip_deny:
+  - 10.42.0.0/16
+  - 10.43.0.0/16
+  - 10.52.0.0/16
+  - 10.53.0.0/16
+# Caminhos escondidos do serviço (prefixo "-" = ignora se não existir ainda).
+openbot_inaccessible_paths:
+  - -/var/lib/rancher
+  - -/etc/rancher
+  - -/var/lib/kubelet
+  - -/etc/sudoers.d
+# Updater do OpenBot só manual (R3): desliga timer/path e neutraliza os serviços.
+openbot_manual_updates_only: true

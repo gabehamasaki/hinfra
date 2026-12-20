@@ -1,0 +1,36 @@
+---
+# Padrões seguros para servidores standalone (k3s próprio, sem tráfego web público),
+# p.ex. uma VPS que hospeda o OpenBot. Valores específicos do host (tag, CIDRs) ficam em
+# inventory/host_vars/<host>.yml (não versionado; modelo: host_vars.example.yml).
+
+# Rede: SSH e API só pela tailnet; nenhuma porta web pública.
+ufw_ssh_public: false
+ufw_cloudflare_http: false
+ufw_tailscale_ports: [22, 6443]
+ufw_extra_rules:
+  - { port: 41641, proto: udp, comment: tailscale direct }
+  - { port: 6443, proto: tcp, from_ip: "{{ k3s_cluster_cidr }}", comment: "k3s pods to apiserver" }
+
+common_apt_upgrade: false          # quem atualiza é o unattended-upgrades
+common_unattended_upgrades: true
+tailscale_disable_snat: false      # sem Traefik/IPAllowList aqui, mantém o padrão do Tailscale
+
+# k3s: versão fixada, sem Traefik/servicelb, secrets criptografados, API só na tailnet.
+k3s_version: v1.36.4+k3s1
+k3s_kubeconfig_mode: "0600"
+k3s_flannel_iface: ""
+k3s_flannel_mtu: 0
+k3s_fetch_kubeconfig: false   # o kubeconfig vai para o cofre (1Password), não para .secrets/
+k3s_config:
+  write-kubeconfig-mode: "{{ k3s_kubeconfig_mode }}"
+  secrets-encryption: true
+  node-ip: "{{ tailscale_ip }}"
+  advertise-address: "{{ tailscale_ip }}"
+  tls-san:
+    - "{{ tailscale_ip }}"
+    - "{{ tailscale_hostname }}"
+  cluster-cidr: "{{ k3s_cluster_cidr }}"
+  service-cidr: "{{ k3s_service_cidr }}"
+  disable: [traefik, servicelb, metrics-server]
+  kube-apiserver-arg: ["anonymous-auth=false"]
+  kube-proxy-arg: ["nodeport-addresses={{ tailscale_ip }}/32"]   # sem NodePort na rede pública

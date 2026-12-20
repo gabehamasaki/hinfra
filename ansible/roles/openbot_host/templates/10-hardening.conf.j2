@@ -1,0 +1,12 @@
+# /etc/systemd/system/openbot.service.d/10-hardening.conf  (gerenciado por Ansible: role openbot_host)
+# Rollback: rm this file; systemctl daemon-reload; systemctl restart openbot
+# '-' prefix: ignore paths that do not exist yet (k3s not installed). Restart openbot after k3s.
+# NoNewPrivileges is NOT set on purpose: bubblewrap and the setuid chrome-sandbox need privileges.
+[Service]
+ProtectSystem=full
+ProtectHome=tmpfs
+BindPaths=/home/openbot
+InaccessiblePaths={{ openbot_inaccessible_paths | join(' ') }}
+IPAddressDeny={{ openbot_ip_deny | join(' ') }}
+UMask=0077
+ProtectKernelTunables=yes
