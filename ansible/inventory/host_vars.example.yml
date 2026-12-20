@@ -9,3 +9,8 @@ common_locked_users: [ubuntu]            # conta padrão da imagem de nuvem
 # Host do OpenBot com acesso ao k3s (role openbot_host). Versione os valores reais: fora do Git, um rerun tira o acesso.
 # openbot_kube_access: true
 # openbot_kube_admin_namespaces: [<namespace>]   # tirar da lista NAO revoga: apague o RoleBinding e o kubeconfig
+
+# Métricas do host para o Grafana (role node_metrics): só no IP da tailnet.
+# node_metrics_enabled: true
+# node_metrics_listen_address: "100.x.y.z"
+# node_metrics_scrape_from: "100.a.b.c"   # IP da tailnet do Prometheus

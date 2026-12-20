@@ -1,0 +1,77 @@
+---
+- name: Métricas do host (node_exporter na tailnet)
+  when: node_metrics_enabled | bool
+  block:
+    - name: Exigir endereço da tailnet (nunca 0.0.0.0 nem IP público)
+      ansible.builtin.assert:
+        that: node_metrics_listen_address is match('^100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.[0-9]+\.[0-9]+$')
+
+    - name: Exigir origem da coleta na tailnet
+      ansible.builtin.assert:
+        that: node_metrics_scrape_from is match('^100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.[0-9]+\.[0-9]+$')
+
+    # Hosts standalone só liberam 22/6443 no ufw; sem esta regra a coleta não passa.
+    - name: UFW - liberar a porta só para o coletor, na interface da tailnet
+      community.general.ufw:
+        rule: allow
+        interface: tailscale0
+        direction: in
+        from_ip: "{{ node_metrics_scrape_from }}"
+        port: "{{ node_metrics_port | string }}"
+        proto: tcp
+        comment: node_metrics
+
+    - name: Usuário sem login
+      ansible.builtin.user:
+        name: node_exporter
+        system: true
+        shell: /usr/sbin/nologin
+        create_home: false
+
+    - name: Diretório de textfile
+      ansible.builtin.file:
+        path: /var/lib/node_exporter/textfile
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Baixar node_exporter (versão e sha256 fixos)
+      ansible.builtin.get_url:
+        url: "https://github.com/prometheus/node_exporter/releases/download/v{{ node_metrics_version }}/node_exporter-{{ node_metrics_version }}.linux-amd64.tar.gz"
+        dest: "/usr/local/lib/node_exporter-{{ node_metrics_version }}.tar.gz"
+        checksum: "sha256:{{ node_metrics_sha256 }}"
+        mode: "0644"
+
+    - name: Extrair binário
+      ansible.builtin.unarchive:
+        src: "/usr/local/lib/node_exporter-{{ node_metrics_version }}.tar.gz"
+        dest: /usr/local/lib
+        remote_src: true
+        creates: "/usr/local/lib/node_exporter-{{ node_metrics_version }}.linux-amd64/node_exporter"
+      when: not ansible_check_mode
+
+    - name: Script de métricas de pods
+      ansible.builtin.copy:
+        src: pod-metrics.py
+        dest: /usr/local/bin/pod-metrics
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Units systemd
+      ansible.builtin.template:
+        src: "{{ item }}.j2"
+        dest: "/etc/systemd/system/{{ item }}"
+        mode: "0644"
+      loop: [node_exporter.service, pod-metrics.service, pod-metrics.timer]
+      notify: restart node_metrics
+
+    - name: Ativar serviços
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        enabled: true
+        state: started
+        daemon_reload: true
+      loop: [node_exporter.service, pod-metrics.timer]
+      when: not ansible_check_mode

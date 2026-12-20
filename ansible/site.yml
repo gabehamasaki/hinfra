@@ -38,6 +38,7 @@
   become: true
   roles:
     - openbot_host
+    - { role: node_metrics, tags: [node_metrics] }
 
 - name: Componentes de plataforma (só no server, via Helm/kubectl - não pelo ArgoCD)
   hosts: k3s_server
