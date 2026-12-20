@@ -51,3 +51,4 @@
       loop:
         - 00-platform-project.yaml
         - monitoring-app.yaml
+        - servers-dashboard-app.yaml

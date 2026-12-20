@@ -1,0 +1,14 @@
+[Unit]
+Description=Write pod metrics for node_exporter textfile collector
+After=k3s.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/pod-metrics /var/lib/node_exporter/textfile/pods.prom
+TimeoutStartSec=45
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/node_exporter/textfile
+Environment=HOME=/tmp

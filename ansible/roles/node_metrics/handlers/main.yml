@@ -1,0 +1,8 @@
+---
+- name: restart node_metrics
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: restarted
+    daemon_reload: true
+  loop: [node_exporter.service, pod-metrics.timer]
+  when: not ansible_check_mode

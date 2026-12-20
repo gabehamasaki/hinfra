@@ -1,0 +1,21 @@
+# Separado do Application monitoring (sync manual) para aplicar sozinho.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: servers-dashboard
+  namespace: argocd
+  labels:
+    hinfra.layer: platform
+spec:
+  project: platform
+  source:
+    repoURL: https://github.com/gabehamasaki/hinfra.git
+    targetRevision: main
+    path: platform/servers-dashboard
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

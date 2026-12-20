@@ -1,0 +1,13 @@
+# Coleta o node_exporter da tsukuyomi pela tailnet (ACL libera só vps-1 -> tsukuyomi:9100).
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: ScrapeConfig
+metadata:
+  name: tsukuyomi-node
+  labels:
+    release: kube-prometheus-stack   # seletor padrão do Prometheus do chart
+spec:
+  scrapeInterval: 60s
+  staticConfigs:
+    - targets: ["100.92.174.100:9100"]
+      labels:
+        job: tsukuyomi-node
