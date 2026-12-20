@@ -1,0 +1,68 @@
+# Gerenciado por Ansible (role openbot_host). RBAC em camadas (security.md 14.16): view global, leitura
+# de recursos do cluster e admin so nos namespaces de workload. Sem cluster-admin.
+# Rollback: kubectl delete ns {{ openbot_kube_namespace }}; kubectl delete clusterrolebinding {{ openbot_kube_sa }}-view {{ openbot_kube_sa }}-cluster-read; kubectl delete clusterrole {{ openbot_kube_sa }}-cluster-read
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ openbot_kube_namespace }}
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ openbot_kube_sa }}
+  namespace: {{ openbot_kube_namespace }}
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ openbot_kube_sa }}-view
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: view}
+subjects:
+- {kind: ServiceAccount, name: {{ openbot_kube_sa }}, namespace: {{ openbot_kube_namespace }}}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ openbot_kube_sa }}-cluster-read
+rules:
+- apiGroups: [""]
+  resources: [nodes, namespaces, persistentvolumes]
+  verbs: [get, list, watch]
+- apiGroups: [storage.k8s.io]
+  resources: [storageclasses]
+  verbs: [get, list, watch]
+- apiGroups: [apiextensions.k8s.io]
+  resources: [customresourcedefinitions]
+  verbs: [get, list, watch]
+- apiGroups: [apiregistration.k8s.io]
+  resources: [apiservices]
+  verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ openbot_kube_sa }}-cluster-read
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: {{ openbot_kube_sa }}-cluster-read}
+subjects:
+- {kind: ServiceAccount, name: {{ openbot_kube_sa }}, namespace: {{ openbot_kube_namespace }}}
+{% for ns in openbot_kube_admin_namespaces %}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ ns }}
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ openbot_kube_sa }}-admin
+  namespace: {{ ns }}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: admin}
+subjects:
+- {kind: ServiceAccount, name: {{ openbot_kube_sa }}, namespace: {{ openbot_kube_namespace }}}
+{% endfor %}

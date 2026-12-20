@@ -36,9 +36,10 @@ CA=$(ssh -o BatchMode=yes "$TARGET" "sudo k3s kubectl -n kube-system get secret 
 [ -n "$TOKEN" ] && [ -n "$CA" ] || { echo "token/CA vazios" >&2; exit 1; }
 
 # Secret de cluster do ArgoCD, montado só em memória/tmpfs.
-python3 - "$NAME" "$SERVER" "$CA" "$TOKEN" > "$D/s.yaml" <<'PY'
-import json,sys
-n,s,ca,t=sys.argv[1:5]
+# O token vai por variavel de ambiente (nunca em argv, que aparece no ps).
+NAME="$NAME" SERVER="$SERVER" CA="$CA" TOKEN="$TOKEN" python3 - > "$D/s.yaml" <<'PY'
+import json,os
+n,s,ca,t=(os.environ[k] for k in ("NAME","SERVER","CA","TOKEN"))
 cfg=json.dumps({"bearerToken":t,"tlsClientConfig":{"insecure":False,"caData":ca}})
 print(json.dumps({"apiVersion":"v1","kind":"Secret",
  "metadata":{"name":"cluster-"+n,"namespace":"argocd","labels":{"argocd.argoproj.io/secret-type":"cluster"}},

@@ -16,3 +16,15 @@ openbot_inaccessible_paths:
   - -/etc/sudoers.d
 # Updater do OpenBot só manual (R3): desliga timer/path e neutraliza os serviços.
 openbot_manual_updates_only: true
+
+# Acesso do usuario openbot ao k3s (security.md 14.16). Desligado por padrao.
+# SA dedicada + RBAC em camadas (view global + admin so em namespaces de workload). Sem cluster-admin.
+openbot_kube_access: false
+openbot_kube_rotate: false                 # true = gera token novo (rotacao, a cada ate 90 dias)
+openbot_kube_user: openbot
+openbot_kube_home: /home/openbot
+openbot_kube_namespace: openbot-system
+openbot_kube_sa: openbot-operator
+openbot_kube_admin_namespaces: []          # ex.: [lifeapi-staging]; precisam de PSA restricted (o template ja aplica)
+openbot_kube_server: https://127.0.0.1:6443
+openbot_kube_token_duration: 2160h         # 90 dias

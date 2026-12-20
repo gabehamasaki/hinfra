@@ -39,3 +39,50 @@
     - openbot-update.timer
     - openbot-update-request.path
   when: openbot_manual_updates_only | bool
+
+# ---- Acesso do usuario openbot ao k3s (desligado por padrao; security.md 14.16) ----
+# O k3s.yaml admin segue escondido do servico (InaccessiblePaths). Token via TokenRequest (sem Secret eterno).
+- name: Acesso k3s do openbot
+  when: openbot_kube_access | bool
+  block:
+    - name: Diretorio /etc/openbot
+      ansible.builtin.file: {path: /etc/openbot, state: directory, owner: root, group: root, mode: "0755"}
+    - name: RBAC em camadas (manifesto)
+      ansible.builtin.template: {src: operator-rbac.yaml.j2, dest: /etc/openbot/operator-rbac.yaml, owner: root, group: root, mode: "0644"}
+      register: _kube_rbac_file
+    - name: Aplicar o RBAC
+      ansible.builtin.command: /usr/local/bin/kubectl apply -f /etc/openbot/operator-rbac.yaml
+      environment: {KUBECONFIG: /etc/rancher/k3s/k3s.yaml}
+      register: _kube_rbac_apply
+      changed_when: _kube_rbac_apply.stdout_lines | reject('search', 'unchanged$') | list | length > 0
+    - name: Diretorio .kube
+      ansible.builtin.file: {path: "{{ openbot_kube_home }}/.kube", state: directory, owner: "{{ openbot_kube_user }}", group: "{{ openbot_kube_user }}", mode: "0700"}
+    - name: Kubeconfig existe?
+      ansible.builtin.stat: {path: "{{ openbot_kube_home }}/.kube/config"}
+      register: _kube_cfg
+    - name: Gerar token e kubeconfig (primeira vez ou rotacao)
+      when: not _kube_cfg.stat.exists or (openbot_kube_rotate | bool)
+      block:
+        - name: Token via TokenRequest
+          ansible.builtin.command: >-
+            /usr/local/bin/kubectl -n {{ openbot_kube_namespace }} create token {{ openbot_kube_sa }}
+            --duration={{ openbot_kube_token_duration }}
+          environment: {KUBECONFIG: /etc/rancher/k3s/k3s.yaml}
+          register: _kube_token
+          changed_when: true
+          no_log: true
+          diff: false
+        - name: CA do cluster (base64)
+          ansible.builtin.shell: base64 -w0 /var/lib/rancher/k3s/server/tls/server-ca.crt
+          register: _kube_ca
+          changed_when: false
+          no_log: true
+        - name: Escrever kubeconfig 0600
+          ansible.builtin.template:
+            src: openbot-kubeconfig.j2
+            dest: "{{ openbot_kube_home }}/.kube/config"
+            owner: "{{ openbot_kube_user }}"
+            group: "{{ openbot_kube_user }}"
+            mode: "0600"
+          no_log: true
+          diff: false

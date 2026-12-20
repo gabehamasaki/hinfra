@@ -224,3 +224,6 @@ script -qec "ansible-playbook site.yml --diff --limit <host> --private-key <chav
 **Registro no ArgoCD da vps-1** (`playbooks/register-external-cluster.yml`): cria o ServiceAccount `argocd-manager` no cluster novo e gera só um **SealedSecret** (token e CA nunca saem de `/dev/shm`). Commite o arquivo no repo privado de workloads, junto com o AppProject e a Application do cluster.
 
 Rollback por passo: ufw/ssh/tailscale com `systemd-run --on-active=15m ufw limit 22/tcp` armado antes e parado depois de validar numa sessão nova; drop-ins removendo o arquivo + `daemon-reload`; k3s `k3s-uninstall.sh`.
+
+### Acesso do OpenBot ao k3s (role `openbot_host`, `openbot_kube_access: false` por default)
+ServiceAccount `openbot-operator` (ns `openbot-system`) com RBAC em camadas: `view` global, leitura de nodes/namespaces/PV/CRD e `admin` só em `openbot_kube_admin_namespaces` (PSA `restricted`). Sem `cluster-admin`. Token por TokenRequest de 90 dias (sem Secret eterno), kubeconfig 0600 em `~/.kube/config` apontando para `127.0.0.1:6443`, `KUBECONFIG` no drop-in. Rotação: reexecutar o role com `-e openbot_kube_rotate=true` antes do vencimento. Rollback: `kubectl delete ns openbot-system`, apagar os ClusterRoleBindings `openbot-operator-*` e o `~/.kube/config`.
