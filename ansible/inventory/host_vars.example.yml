@@ -6,3 +6,6 @@ k3s_service_cidr: 10.53.0.0/16
 common_locked_users: [ubuntu]            # conta padrão da imagem de nuvem
 # Segredo da tailnet: NUNCA aqui. Só no 1o join, e vindo do 1Password em runtime:
 #   -e tailscale_authkey="$(op read op://<cofre>/<item>/credential)"
+# Host do OpenBot com acesso ao k3s (role openbot_host). Versione os valores reais: fora do Git, um rerun tira o acesso.
+# openbot_kube_access: true
+# openbot_kube_admin_namespaces: [<namespace>]   # tirar da lista NAO revoga: apague o RoleBinding e o kubeconfig

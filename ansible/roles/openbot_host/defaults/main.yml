@@ -29,5 +29,6 @@ openbot_kube_admin_namespaces: []          # ex.: [lifeapi-staging]; precisam de
 openbot_kube_server: https://127.0.0.1:6443
 openbot_kube_token_duration: 2160h         # 90 dias
 # kubectl oficial no lugar do symlink do k3s (security.md 14.17). Vazio = mantem o symlink.
+# Com o kubectl oficial, root sem KUBECONFIG usa "sudo k3s kubectl".
 openbot_kubectl_version: ""                # ex.: v1.36.4
 openbot_kubectl_sha256: ""                 # sha256 publicado em dl.k8s.io para a mesma versao
