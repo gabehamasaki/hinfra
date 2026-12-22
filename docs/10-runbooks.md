@@ -172,9 +172,20 @@ kubectl -n argocd patch secret argocd-secret \
 echo "Nova senha: $NEWPASS"
 ```
 
-## Renovar a authkey do Tailscale
+## Recolocar um node na tailnet
 
-Authkeys expiram. Se um node cair da tailnet, gere uma nova em `login.tailscale.com/admin/settings/keys` (reutilizável, sem expiração, com a tag `k8s`), atualize `vault_tailscale_authkey` e rode o `site.yml`.
+A authkey só serve para a entrada: não há o que renovar. Se um node sair da tailnet:
+
+1. Gere uma chave nova em `login.tailscale.com/admin/settings/keys`: **uso único** (Reusable desligado), **validade de 1 dia** e a **tag do servidor** (`tailscale_tags` dele).
+2. Guarde no 1Password e passe na execução, sem gravar em arquivo do repositório:
+
+```bash
+cd ansible
+ansible-playbook -i inventory/hosts.ini site.yml \
+  -e tailscale_authkey="$(op read op://<cofre>/<item>/credential)"
+```
+
+O role só roda o `tailscale up` no node que não está `Running`. Se o inventário aponta para o IP da tailnet desse node, use um endereço alcançável enquanto ele estiver fora.
 
 ---
 

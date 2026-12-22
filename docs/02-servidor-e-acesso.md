@@ -107,18 +107,18 @@ Configuração aplicada pelo role `tailscale`:
 
 ```bash
 tailscale up --reset \
-  --authkey=<do vault> \
+  --authkey=<chave de uso único> \
   --hostname=<nome no inventário> \
-  --advertise-tags=tag:k8s \
+  --advertise-tags=<tag do servidor> \
   --ssh=false
 ```
 
 Detalhes que importam:
 
 - **`--reset`** é obrigatório na prática. Sem ele, o `tailscale up` recusa a execução se qualquer flag não-default divergir do estado salvo, com um erro que só aparece na segunda execução.
-- **`--advertise-tags=tag:k8s`** exige que a tag exista em `tagOwners` na política de ACL do admin console do Tailscale **antes** de qualquer authkey tentar usá-la. Sem isso o join falha com `requested tags are invalid or not permitted`.
+- **`--advertise-tags`** leva a tag do servidor (variável `tailscale_tags`; sem valor no `host_vars`, vale o padrão de `group_vars/all/vars.yml`). A tag precisa existir em `tagOwners` na política de ACL do admin console do Tailscale **antes** de qualquer authkey tentar usá-la. Sem isso o join falha com `requested tags are invalid or not permitted`.
 - **`--ssh=false`** — o Tailscale SSH ficaria sobreposto ao acesso SSH normal com o usuário `deploy`. Um caminho de acesso só.
-- A authkey deve ser **reutilizável e sem expiração**. Chaves com expiração padrão (90 dias) derrubam nodes do cluster quando vencem.
+- A authkey é de **uso único**, com **validade curta** (1 dia) e a **tag do servidor**. Gere na hora de provisionar. O vencimento da authkey não remove um node que já entrou, e node com tag tem a expiração da chave do próprio node desligada por padrão.
 - **IP forwarding** (`net.ipv4.ip_forward` e `net.ipv6.conf.all.forwarding`) é habilitado pelo role — o flannel precisa disso para rotear tráfego de pods sobre a tailnet.
 
 Estado atual da tailnet:
