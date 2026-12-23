@@ -16,20 +16,20 @@ echo "== networkpolicies";   k get networkpolicy -A
 echo "== pods";              k get pods -A -o custom-columns=NS:.metadata.namespace,POD:.metadata.name,IP:.status.podIP,HOSTNET:.spec.hostNetwork
 echo "== services";          k get services -A
 
+# Fonte preferida: a tabela de conexões do kernel. Sem ela, os sockets de cada pod
+# (aí o destino aparece como o IP do Service, antes do NAT: cruze com a lista acima).
 if [ -r /proc/net/nf_conntrack ]; then
+  source_name=nf_conntrack
   dump() { cat /proc/net/nf_conntrack; }
 elif command -v conntrack >/dev/null 2>&1; then
+  source_name=conntrack
   dump() { conntrack -L 2>/dev/null; }
 else
-  echo "ERRO: sem /proc/net/nf_conntrack e sem o comando conntrack" >&2
-  exit 1
+  source_name=sockets
+  dump() { :; }
 fi
 
-echo "== saidas dos pods (${seconds}s): origem protocolo destino porta"
-seen=$(mktemp)
-trap 'rm -f "$seen"' EXIT
-end=$(($(date +%s) + seconds))
-while [ "$(date +%s)" -lt "$end" ]; do
+from_conntrack() {
   # o segundo par src/sport da linha é o destino real, depois do NAT do Service
   dump | awk -v p="$pod_prefix" '
     {
@@ -40,7 +40,32 @@ while [ "$(date +%s)" -lt "$end" ]; do
         if ($i ~ /^sport=/) { np++; if (np == 2) port = substr($i, 7) }
       }
       if (proto != "" && index(first, p) == 1 && real != "") print first, proto, real, port
-    }' >>"$seen"
+    }'
+}
+
+from_sockets() {
+  for netns in $(ip netns list | awk '{print $1}'); do
+    addr=$(ip -n "$netns" -4 -o addr show eth0 2>/dev/null | awk '{split($4, a, "/"); print a[1]; exit}')
+    [ -n "$addr" ] || continue
+    listening=$(ip netns exec "$netns" ss -Hltun | awk '{n = split($5, a, ":"); printf "%s/%s ", $1, a[n]}')
+    # conexão cuja porta local está em escuta é entrada, não saída
+    ip netns exec "$netns" ss -Htun state connected | awk -v s="$addr" -v l=" $listening" '
+      {
+        local_addr = $(NF - 1); peer = $NF
+        n = split(local_addr, a, ":"); if (index(l, " " $1 "/" a[n] " ")) next
+        n = split(peer, b, ":"); port = b[n]
+        sub(/:[^:]*$/, "", peer); gsub(/\[|\]|::ffff:/, "", peer)
+        if (peer != "127.0.0.1" && peer != "::1") print s, $1, peer, port
+      }'
+  done
+}
+
+echo "== saidas dos pods (${seconds}s, fonte: $source_name): origem protocolo destino porta"
+seen=$(mktemp)
+trap 'rm -f "$seen"' EXIT
+end=$(($(date +%s) + seconds))
+while [ "$(date +%s)" -lt "$end" ]; do
+  if [ "$source_name" = sockets ]; then from_sockets >>"$seen"; else from_conntrack >>"$seen"; fi
   sort -u -o "$seen" "$seen"
   sleep 2
 done
