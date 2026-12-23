@@ -1,0 +1,17 @@
+---
+# Filtro do que chega dos pods ao próprio host. Desligado por padrão; ligar por host.
+#   disabled  não faz nada
+#   observe   só conta (nada é bloqueado): registra o que os pods usam, para montar a lista
+#   enforce   descarta o que não está nas listas abaixo
+#   absent    remove a tabela, a unit e os arquivos
+pod_host_firewall_state: disabled
+# Portas do host que os pods alcançam. Inclua as que você mediu (ex.: coletores de métricas).
+pod_host_firewall_tcp_ports: [6443]
+pod_host_firewall_udp_ports: []
+# Só interfaces de pod. Qualquer outra (SSH, VPN, internet) passa sem ser olhada.
+pod_host_firewall_interfaces: [cni0, flannel.1]
+# Se o playbook não confirmar neste prazo, o host desfaz sozinho.
+pod_host_firewall_revert_seconds: 600
+# Portas que o teste exige bloqueadas em enforce (as liberadas acima são ignoradas).
+pod_host_firewall_test_ports: [22, 9100, 10250]
+pod_host_firewall_test_image: "curlimages/curl:8.11.1@sha256:c1fe1679c34d9784c1b0d1e5f62ac0a79fca01fb6377cdd33e90473c6f9f9a69"

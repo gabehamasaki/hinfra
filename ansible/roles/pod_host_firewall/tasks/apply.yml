@@ -1,0 +1,72 @@
+---
+# Carrega as regras com volta automática armada; só mantém se o SSH e o teste passarem.
+- name: Aplicar com volta automática
+  block:
+    - name: Limpar uma volta antiga # noqa: command-instead-of-module
+      ansible.builtin.shell: |
+        systemctl stop hinfra-pod-host-revert.timer 2>/dev/null
+        systemctl reset-failed hinfra-pod-host-revert.service hinfra-pod-host-revert.timer 2>/dev/null
+        true
+      changed_when: false
+
+    - name: Armar a volta automática
+      ansible.builtin.command:
+        argv:
+          - systemd-run
+          - --unit=hinfra-pod-host-revert
+          - "--on-active={{ pod_host_firewall_revert_seconds }}s"
+          - /bin/sh
+          - -c
+          - systemctl disable --now hinfra-pod-host.service; nft delete table inet hinfra_pod_host
+      changed_when: true
+
+    - name: Carregar as regras
+      ansible.builtin.systemd_service:
+        name: hinfra-pod-host.service
+        state: restarted
+        daemon_reload: true
+
+    - name: Derrubar a conexão SSH atual
+      ansible.builtin.meta: reset_connection
+
+    - name: Exigir uma conexão SSH nova
+      ansible.builtin.wait_for_connection:
+        timeout: 60
+
+    - name: Testar a partir de um pod
+      ansible.builtin.command:
+        argv:
+          - /usr/local/sbin/hinfra-pod-host-test
+          - "{{ pod_host_firewall_state }}"
+          - "{{ pod_host_firewall_tcp_ports | join(' ') }}"
+          - "{{ pod_host_firewall_test_ports | join(' ') }}"
+          - "{{ pod_host_firewall_test_image }}"
+      register: pod_host_firewall_test
+      changed_when: false
+
+    - name: Resultado do teste
+      ansible.builtin.debug:
+        var: pod_host_firewall_test.stdout_lines
+
+    - name: Manter no boot
+      ansible.builtin.systemd_service:
+        name: hinfra-pod-host.service
+        enabled: true
+
+    - name: Cancelar a volta automática
+      ansible.builtin.systemd_service:
+        name: hinfra-pod-host-revert.timer
+        state: stopped
+  rescue:
+    - name: Desfazer na hora # noqa: command-instead-of-module
+      ansible.builtin.shell: |
+        systemctl disable --now hinfra-pod-host.service
+        nft delete table inet hinfra_pod_host 2>/dev/null
+        true
+      changed_when: true
+
+    - name: Falhar com o motivo
+      ansible.builtin.fail:
+        msg: >-
+          Filtro desfeito. Falhou em "{{ ansible_failed_task.name }}":
+          {{ ansible_failed_result.stdout | default(ansible_failed_result.msg | default('')) }}

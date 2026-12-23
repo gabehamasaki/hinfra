@@ -1,0 +1,47 @@
+#!/usr/sbin/nft -f
+# Gerido pelo Ansible (role pod_host_firewall). Modo: {{ pod_host_firewall_state }}
+# As três linhas abaixo trocam a tabela de uma vez, sem tocar no resto do firewall.
+table inet hinfra_pod_host
+delete table inet hinfra_pod_host
+table inet hinfra_pod_host {
+{% if pod_host_firewall_state == 'observe' %}
+	set seen_input {
+		type ipv4_addr . inet_proto . inet_service
+		size 8192
+		flags dynamic
+		counter
+	}
+
+	set seen_forward {
+		type ipv4_addr . ipv4_addr . inet_proto . inet_service
+		size 65535
+		flags dynamic
+		counter
+	}
+
+{% endif %}
+	chain input {
+		type filter hook input priority filter - 10; policy accept;
+		iifname != { {% for i in pod_host_firewall_interfaces %}"{{ i }}"{{ ", " if not loop.last }}{% endfor %} } accept
+		ct state established,related accept
+{% if pod_host_firewall_state == 'observe' %}
+		meta nfproto ipv4 meta l4proto { tcp, udp } add @seen_input { ip saddr . meta l4proto . th dport }
+{% endif %}
+		meta l4proto { icmp, ipv6-icmp } accept
+{% if pod_host_firewall_tcp_ports | length > 0 %}
+		tcp dport { {{ pod_host_firewall_tcp_ports | join(', ') }} } accept
+{% endif %}
+{% if pod_host_firewall_udp_ports | length > 0 %}
+		udp dport { {{ pod_host_firewall_udp_ports | join(', ') }} } accept
+{% endif %}
+		counter {{ 'drop' if pod_host_firewall_state == 'enforce' else 'accept' }}
+	}
+{% if pod_host_firewall_state == 'observe' %}
+
+	# Saídas dos pods que passam pelo host (outros pods, Services, VPN, internet). Só registra.
+	chain forward {
+		type filter hook forward priority filter - 10; policy accept;
+		iifname "cni0" ct state new meta nfproto ipv4 meta l4proto { tcp, udp } add @seen_forward { ip saddr . ip daddr . meta l4proto . th dport }
+	}
+{% endif %}
+}

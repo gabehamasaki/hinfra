@@ -15,3 +15,8 @@ common_locked_users: [ubuntu]            # conta padrão da imagem de nuvem
 # node_metrics_enabled: true
 # node_metrics_listen_address: "100.x.y.z"
 # node_metrics_scrape_from: "100.a.b.c"   # IP da tailnet do Prometheus
+
+# Regras de rede dos pods (roles pod_host_firewall e pod_egress_deny; ver docs/10-runbooks.md).
+# pod_host_firewall_state: observe      # disabled | observe | enforce | absent
+# pod_host_firewall_tcp_ports: [6443]   # acrescente o que a medição mostrar
+# pod_egress_deny_namespaces: [default]

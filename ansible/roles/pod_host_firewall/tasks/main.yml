@@ -1,0 +1,110 @@
+---
+- name: Validar o estado pedido
+  ansible.builtin.assert:
+    that: pod_host_firewall_state in ['disabled', 'observe', 'enforce', 'absent']
+    fail_msg: "pod_host_firewall_state: use disabled, observe, enforce ou absent"
+    quiet: true
+
+- name: Remover o filtro
+  when: pod_host_firewall_state == 'absent'
+  block:
+    - name: Ver se a unit existe
+      ansible.builtin.stat:
+        path: /etc/systemd/system/hinfra-pod-host.service
+      register: pod_host_firewall_unit_file
+
+    - name: Desligar a unit (apaga a tabela)
+      ansible.builtin.systemd_service:
+        name: hinfra-pod-host.service
+        enabled: false
+        state: stopped
+      when: pod_host_firewall_unit_file.stat.exists
+
+    - name: Apagar os arquivos
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /etc/systemd/system/hinfra-pod-host.service
+        - /etc/hinfra/pod-host.nft
+        - /usr/local/sbin/hinfra-pod-host-test
+
+- name: Instalar o filtro
+  when: pod_host_firewall_state in ['observe', 'enforce']
+  block:
+    # É o que protege o SSH: a tabela só olha interface de pod. Uma eth0 ou tailscale0 aqui
+    # deixaria o host inacessível.
+    - name: Aceitar só interfaces de pod
+      ansible.builtin.assert:
+        that:
+          - pod_host_firewall_interfaces | length > 0
+          - pod_host_firewall_interfaces | reject('match', '^(cni|flannel)[0-9.]*$') | list | length == 0
+          - (pod_host_firewall_tcp_ports + pod_host_firewall_udp_ports) | map('string') | reject('match', '^[0-9]+$') | list | length == 0
+        fail_msg: "Só cni*/flannel* em pod_host_firewall_interfaces, e portas numéricas."
+        quiet: true
+
+    # Sem cni0 a tabela não protege nada e tudo pareceria certo.
+    - name: Exigir a interface cni0
+      ansible.builtin.command: ip link show cni0
+      changed_when: false
+      check_mode: false
+
+    - name: Instalar o nftables
+      ansible.builtin.apt:
+        name: nftables
+        state: present
+
+    - name: Diretório de configuração
+      ansible.builtin.file:
+        path: /etc/hinfra
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Regras
+      ansible.builtin.template:
+        src: pod-host.nft.j2
+        dest: /etc/hinfra/pod-host.nft
+        owner: root
+        group: root
+        mode: "0600"
+        validate: /usr/sbin/nft -c -f %s
+      register: pod_host_firewall_rules
+
+    - name: Unit
+      ansible.builtin.template:
+        src: hinfra-pod-host.service.j2
+        dest: /etc/systemd/system/hinfra-pod-host.service
+        owner: root
+        group: root
+        mode: "0644"
+      register: pod_host_firewall_unit
+
+    - name: Script de teste
+      ansible.builtin.copy:
+        src: hinfra-pod-host-test
+        dest: /usr/local/sbin/hinfra-pod-host-test
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Ver se o filtro já está carregado e habilitado # noqa: command-instead-of-module
+      ansible.builtin.shell: |
+        systemctl is-active --quiet hinfra-pod-host.service &&
+        systemctl is-enabled --quiet hinfra-pod-host.service &&
+        nft list table inet hinfra_pod_host >/dev/null
+      register: pod_host_firewall_loaded
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    # include dinâmico: assim o meta reset_connection lá dentro respeita a condição.
+    - name: Aplicar as regras
+      ansible.builtin.include_tasks:
+        file: apply.yml
+        apply:
+          tags: [pod_host_firewall]
+      when:
+        - not ansible_check_mode
+        - pod_host_firewall_rules is changed or pod_host_firewall_unit is changed or pod_host_firewall_loaded.rc != 0

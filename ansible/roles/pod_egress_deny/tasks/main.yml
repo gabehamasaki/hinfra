@@ -1,0 +1,32 @@
+---
+- name: Recusar namespaces de plataforma
+  ansible.builtin.assert:
+    that: >-
+      pod_egress_deny_namespaces
+      | intersect(['kube-system', 'argocd', 'cert-manager', 'monitoring', 'cnpg-system', 'keda'])
+      | length == 0
+    fail_msg: "Namespace de plataforma precisa sair para funcionar; use uma política própria."
+    quiet: true
+
+- name: Negar a saída nos namespaces listados
+  ansible.builtin.command:
+    argv: [k3s, kubectl, apply, -f, "-"]
+    stdin: "{{ lookup('ansible.builtin.template', 'default-deny-egress.yaml.j2') }}"
+  loop: "{{ pod_egress_deny_namespaces }}"
+  register: pod_egress_deny_apply
+  changed_when: "'unchanged' not in pod_egress_deny_apply.stdout"
+
+- name: Remover a política dos namespaces que saíram
+  ansible.builtin.command:
+    argv:
+      - k3s
+      - kubectl
+      - -n
+      - "{{ item }}"
+      - delete
+      - networkpolicy
+      - hinfra-default-deny-egress
+      - --ignore-not-found
+  loop: "{{ pod_egress_deny_absent_namespaces }}"
+  register: pod_egress_deny_delete
+  changed_when: "'deleted' in pod_egress_deny_delete.stdout"

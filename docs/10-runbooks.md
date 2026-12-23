@@ -39,6 +39,40 @@ Idempotente — pode rodar sempre. Se der `ERROR: Ansible requires blocking IO`,
 script -qec "ansible-playbook -i inventory/hosts.ini site.yml --private-key ..." /dev/null
 ```
 
+## Restringir o tráfego dos pods
+
+Duas camadas, ambas desligadas por padrão e ligadas por host em `host_vars`:
+
+| Role | O que faz |
+| --- | --- |
+| `pod_host_firewall` | tabela nftables própria: o que chega dos pods ao host só passa nas portas listadas |
+| `pod_egress_deny` | NetworkPolicy que nega a saída (menos DNS) nos namespaces fora do GitOps |
+
+Ordem: `observe` por alguns dias, montar a lista de portas, depois `enforce`. Em `observe` nada é bloqueado.
+
+```bash
+cd ansible
+ansible-playbook -i inventory/hosts.ini site.yml --limit <host> --tags pod_host_firewall,pod_egress_deny
+```
+
+O que foi visto em `observe` (no host; zera a cada recarga ou reboot):
+
+```bash
+sudo nft list set inet hinfra_pod_host seen_input     # pod -> host: origem . protocolo . porta
+sudo nft list set inet hinfra_pod_host seen_forward   # pod -> resto: origem . destino . protocolo . porta
+sudo k3s kubectl get pods -A -o wide                  # de quem é cada IP de origem
+```
+
+**Proteção:** a tabela só olha `cni*`/`flannel*`, então SSH e VPN não passam por ela. Antes de carregar, o playbook arma um timer que desfaz tudo em 10 minutos; ele só é cancelado depois de uma conexão SSH nova e do teste (`hinfra-pod-host-test`, um pod temporário sem NetworkPolicy). Se o teste falhar, desfaz na hora.
+
+**Volta:** `pod_host_firewall_state: absent` e rodar de novo. À mão, no host:
+
+```bash
+sudo systemctl disable --now hinfra-pod-host.service
+```
+
+Para a NetworkPolicy, mova o namespace para `pod_egress_deny_absent_namespaces`.
+
 ## Adicionar um worker
 
 Passo a passo em [03 - Kubernetes](03-kubernetes.md#adicionar-um-worker).
