@@ -26,6 +26,9 @@ openbot_kube_home: /home/openbot
 openbot_kube_namespace: openbot-system
 openbot_kube_sa: openbot-operator
 openbot_kube_admin_namespaces: []          # ex.: [lifeapi-staging]; precisam de PSA restricted (o template ja aplica)
+# Cota, LimitRange e isolamento de rede por namespace da lista acima. Vazio = nenhum (padrao).
+# <ns>: {quota: <spec.hard>, limit_range: <spec.limits>}
+openbot_kube_namespace_limits: {}
 openbot_kube_server: https://127.0.0.1:6443
 openbot_kube_token_duration: 2160h         # 90 dias
 # kubectl oficial no lugar do symlink do k3s (security.md 14.17). Vazio = mantem o symlink.

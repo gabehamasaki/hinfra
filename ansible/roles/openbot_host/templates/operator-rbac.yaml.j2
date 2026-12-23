@@ -69,4 +69,44 @@ metadata:
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: admin}
 subjects:
 - {kind: ServiceAccount, name: {{ openbot_kube_sa }}, namespace: {{ openbot_kube_namespace }}}
+{% if ns in openbot_kube_namespace_limits %}
+{# Opcional por namespace. O ClusterRole admin so le ResourceQuota e LimitRange: a SA nao afrouxa a cota. #}
+{% set lim = openbot_kube_namespace_limits[ns] %}
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: {{ openbot_kube_sa }}-quota
+  namespace: {{ ns }}
+spec:
+  hard: {{ lim.quota | to_json }}
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: {{ openbot_kube_sa }}-limits
+  namespace: {{ ns }}
+spec:
+  limits: {{ lim.limit_range | to_json }}
+---
+# Nega entrada e saida; so o DNS sai. Cada carga libera o que precisa com a propria politica.
+# A SA e admin aqui e consegue criar outra politica: isto evita engano, nao e barreira contra ela.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ openbot_kube_sa }}-isolate
+  namespace: {{ ns }}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels: {kubernetes.io/metadata.name: kube-system}
+      podSelector:
+        matchLabels: {k8s-app: kube-dns}
+    ports:
+    - {protocol: UDP, port: 53}
+    - {protocol: TCP, port: 53}
+{% endif %}
 {% endfor %}
