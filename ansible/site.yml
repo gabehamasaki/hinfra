@@ -63,3 +63,11 @@
     - keda
     - cnpg_operator
     - data_services_secrets
+
+# Regras de rede dos pods. Os dois roles não fazem nada enquanto o host não ligar (host_vars).
+- name: Rede dos pods (desligado por padrão)
+  hosts: k3s_server:standalone_k3s
+  become: true
+  roles:
+    - { role: pod_host_firewall, tags: [pod_host_firewall] }
+    - { role: pod_egress_deny, tags: [pod_egress_deny] }

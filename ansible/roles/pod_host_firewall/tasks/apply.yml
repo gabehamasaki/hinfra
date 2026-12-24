@@ -1,0 +1,74 @@
+---
+# Carrega as regras com volta automática armada; só mantém se o SSH e o teste passarem.
+- name: Aplicar com volta automática
+  block:
+    - name: Limpar uma volta antiga # noqa: command-instead-of-module
+      ansible.builtin.shell: |
+        systemctl stop hinfra-pod-host-revert.timer 2>/dev/null
+        systemctl reset-failed hinfra-pod-host-revert.service hinfra-pod-host-revert.timer 2>/dev/null
+        true
+      changed_when: false
+
+    - name: Armar a volta automática
+      ansible.builtin.command:
+        argv:
+          - systemd-run
+          - --unit=hinfra-pod-host-revert
+          - "--on-active={{ pod_host_firewall_revert_seconds }}s"
+          - /usr/local/sbin/hinfra-pod-host-ctl
+          - revert
+      changed_when: true
+
+    # Direto pelo nft: a unit (boot) só passa a usar estas regras depois do teste.
+    - name: Carregar as regras pedidas
+      ansible.builtin.command: nft -f /etc/hinfra/pod-host.nft
+      changed_when: true
+
+    - name: Derrubar a conexão SSH atual
+      ansible.builtin.meta: reset_connection
+
+    - name: Exigir uma conexão SSH nova
+      ansible.builtin.wait_for_connection:
+        timeout: 60
+
+    - name: Testar a partir de um pod
+      ansible.builtin.command:
+        argv:
+          - /usr/local/sbin/hinfra-pod-host-test
+          - "{{ pod_host_firewall_state }}"
+          - "{{ pod_host_firewall_tcp_ports | join(' ') }}"
+          - "{{ pod_host_firewall_test_ports | join(' ') }}"
+          - "{{ pod_host_firewall_test_image }}"
+      register: pod_host_firewall_test
+      changed_when: false
+
+    - name: Resultado do teste
+      ansible.builtin.debug:
+        var: pod_host_firewall_test.stdout_lines
+
+    - name: Guardar as regras testadas
+      ansible.builtin.command: /usr/local/sbin/hinfra-pod-host-ctl commit
+      changed_when: true
+
+    - name: Manter no boot
+      ansible.builtin.systemd_service:
+        name: hinfra-pod-host.service
+        enabled: true
+        state: restarted
+        daemon_reload: true
+
+    - name: Cancelar a volta automática
+      ansible.builtin.systemd_service:
+        name: hinfra-pod-host-revert.timer
+        state: stopped
+  rescue:
+    - name: Voltar ao estado anterior
+      ansible.builtin.command: /usr/local/sbin/hinfra-pod-host-ctl revert
+      register: pod_host_firewall_revert
+      changed_when: true
+
+    - name: Falhar com o motivo
+      ansible.builtin.fail:
+        msg: >-
+          {{ pod_host_firewall_revert.stdout }}. Falhou em "{{ ansible_failed_task.name }}":
+          {{ ansible_failed_result.stdout | default(ansible_failed_result.msg | default('')) }}

@@ -79,7 +79,7 @@ Política padrão: `deny (incoming)`, `allow (outgoing)`, `deny (routed)`.
 
 A porta `6443` (API do Kubernetes) **não aparece na lista** — e é esse o ponto. Ela só é alcançável através da interface `tailscale0`, coberta pela regra de interface. Da internet pública, a porta simplesmente não responde.
 
-**80/443 só aceitam tráfego da Cloudflare.** É isso que impede alguém de contornar o proxy batendo direto no IP de origem: sem essa restrição, o WAF, o rate limit e o anti-DDoS da Cloudflare seriam decoração, porque a origem continuaria alcançável por quem descobrisse o IP (e um IP público é descoberto por varredura, não por DNS). A lista de ranges é versionada em `group_vars/all/vars.yml` como `cloudflare_ip_ranges_v4`/`_v6`, e o role `common` a confere contra `https://api.cloudflare.com/client/v4/ips` **e falha o playbook se divergir** — uma mudança da Cloudflare tem que aparecer como erro, não como site fora do ar para parte dos visitantes.
+**80/443 só devem aceitar tráfego da Cloudflare.** As regras acima registram essa lista no `ufw`, mas quem a faz valer para as portas publicadas pelo k3s é o firewall do provedor (abaixo), que precisa da mesma lista. É isso que impede alguém de contornar o proxy batendo direto no IP de origem: sem essa restrição, o WAF, o rate limit e o anti-DDoS da Cloudflare seriam decoração, porque a origem continuaria alcançável por quem descobrisse o IP (e um IP público é descoberto por varredura, não por DNS). A lista de ranges é versionada em `group_vars/all/vars.yml` como `cloudflare_ip_ranges_v4`/`_v6`, e o role `common` a confere contra `https://api.cloudflare.com/client/v4/ips` **e falha o playbook se divergir** — uma mudança da Cloudflare tem que aparecer como erro, não como site fora do ar para parte dos visitantes.
 
 A consequência operacional: qualquer host público novo **servido pela VPS** precisa estar proxied na Cloudflare. Um registro em "DNS only" apontando para o IP público fica inalcançável. Hosts de frontend servidos pela Vercel são outra coisa: apontam para os IPs da Vercel e ficam em "DNS only" (ver [DNS](#dns)).
 
@@ -93,9 +93,11 @@ sudo fail2ban-client status sshd    # confirma que a jail está ativa e lendo do
 
 Essa configuração é portável: `ufw` funciona em qualquer VPS de qualquer provedor, o que atende ao requisito de replicabilidade.
 
-### Firewall da Hostinger (opcional, não gerido pelo Ansible)
+### Firewall do provedor (obrigatório na VPS com tráfego web, não gerido pelo Ansible)
 
-A API da Hostinger permite regras a nível de hipervisor, que filtram antes do pacote chegar na VM. É uma camada extra legítima, mas **deliberadamente fora do Ansible**: seria específica da Hostinger e quebraria a portabilidade do repositório. Se for usada, é configuração manual documentada à parte.
+As portas que o k3s publica (`LoadBalancer`, `NodePort`) são desviadas por DNAT e pelas regras do `kube-proxy` antes do `ufw`, que portanto **não as filtra**. Quem restringe 80/443 à Cloudflare é o firewall do provedor (na Hostinger, regras no hipervisor), que nega o resto da entrada. **Não desligue.**
+
+Ele fica fora do Ansible por ser específico do provedor: em outro provedor, crie o equivalente antes de publicar qualquer serviço. Depois de mudar, confira de fora que só as portas esperadas respondem.
 
 ## Tailscale — a rede entre servidores
 

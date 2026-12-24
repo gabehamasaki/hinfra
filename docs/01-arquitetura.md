@@ -62,7 +62,7 @@ Serviços de plataforma nesse caminho recebem `403` do middleware do Traefik.
 **Tailnet** → IP `<TAILNET_IP>` → Traefik (consoles) ou direto na porta `6443` (API do Kubernetes).
 É por aqui que passam `kubectl`, o console do ArgoCD e o console do RustFS.
 
-O `ufw` reforça a mesma divisão no nível do host: só `22`, `80` e `443` abertos na interface pública; tudo liberado em `tailscale0`.
+O `ufw` cobre o que escuta no próprio host (`22` na interface pública; tudo liberado em `tailscale0`). Ele não filtra `80`/`443` publicadas pelo k3s: quem faz isso é o [firewall do provedor](02-servidor-e-acesso.md).
 
 ## Fluxo de um deploy
 

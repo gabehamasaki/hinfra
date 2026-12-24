@@ -1,0 +1,12 @@
+[Unit]
+Description=hinfra: filtro do tráfego dos pods para o host
+Before=k3s.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/hinfra/pod-host.applied.nft
+ExecStop=-/usr/sbin/nft delete table inet hinfra_pod_host
+
+[Install]
+WantedBy=multi-user.target

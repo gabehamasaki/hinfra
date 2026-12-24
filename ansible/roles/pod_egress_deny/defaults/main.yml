@@ -1,0 +1,7 @@
+---
+# NetworkPolicy que nega a saída (menos DNS) nos namespaces listados. Para os que o GitOps não
+# gerencia, como `default`. Os das aplicações ficam com a política no repositório de cada uma.
+# Vazio = não faz nada. Cada carga que precise sair ganha a própria política.
+pod_egress_deny_namespaces: []
+# Volta: mova o namespace para cá e rode de novo.
+pod_egress_deny_absent_namespaces: []

@@ -1,0 +1,63 @@
+#!/bin/bash
+# Sobe um pod sem NetworkPolicy num namespace temporário e confere o que ele alcança no host.
+# Uso: hinfra-pod-host-test <enforce|observe> "<portas tcp liberadas>" "<portas a testar>" <imagem>
+set -euo pipefail
+
+mode=$1
+allowed=" $2 "
+test_ports=$3
+image=$4
+ns="hinfra-fwtest-$$"
+k() { k3s kubectl "$@"; }
+
+node_ip=$(k get nodes -l node-role.kubernetes.io/control-plane \
+  -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}')
+[ -n "$node_ip" ] || { echo "FAIL: node InternalIP not found" >&2; exit 1; }
+
+dropped() {
+  nft list chain inet hinfra_pod_host input |
+    sed -n 's/.*counter packets \([0-9]*\) bytes [0-9]* drop.*/\1/p'
+}
+
+trap 'k delete namespace "$ns" --ignore-not-found --wait=false >/dev/null 2>&1 || true' EXIT
+k create namespace "$ns" >/dev/null
+# a ServiceAccount default de um namespace novo leva um instante para existir
+for _ in $(seq 30); do k -n "$ns" get serviceaccount default >/dev/null 2>&1 && break; sleep 1; done
+k -n "$ns" run probe --image="$image" --restart=Never --command -- sleep 180 >/dev/null
+k -n "$ns" wait --for=condition=Ready pod/probe --timeout=120s >/dev/null
+sleep 10 # o controlador de NetworkPolicy leva alguns segundos para criar a cadeia do pod
+
+# open = conexão TCP feita; timeout = pacote descartado; refused = recusado.
+probe() {
+  k -n "$ns" exec probe -- sh -c '
+    out=$(curl -s -o /dev/null --connect-timeout 3 --max-time 4 -w "%{time_connect}" "telnet://$1:$2" </dev/null)
+    rc=$?
+    case "$out" in
+      ""|0|0.000000) if [ "$rc" = 28 ]; then echo timeout; else echo refused; fi ;;
+      *) echo open ;;
+    esac' sh "$1" "$2"
+}
+
+fail=0
+expect() { # host porta esperado rótulo
+  got=$(probe "$1" "$2")
+  if [ "$got" = "$3" ]; then echo "ok   $4: $got"; else echo "FAIL $4: $got (expected $3)"; fail=1; fi
+}
+
+expect "$node_ip" 6443 open "apiserver on node IP"
+expect kubernetes.default.svc.cluster.local 443 open "DNS + apiserver service"
+expect 1.1.1.1 443 open "internet egress"
+expect one.one.one.one 443 open "external DNS"
+
+if [ "$mode" = enforce ]; then
+  before=$(dropped)
+  for port in $test_ports; do
+    case "$allowed" in *" $port "*) continue ;; esac
+    expect "$node_ip" "$port" timeout "node port $port"
+  done
+  after=$(dropped)
+  # prova que quem descartou foi esta tabela, e não outra regra do host
+  if [ "${after:-0}" -le "${before:-0}" ]; then echo "FAIL drop counter did not move"; fail=1; fi
+fi
+
+exit "$fail"
