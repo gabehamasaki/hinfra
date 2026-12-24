@@ -93,9 +93,11 @@ sudo fail2ban-client status sshd    # confirma que a jail está ativa e lendo do
 
 Essa configuração é portável: `ufw` funciona em qualquer VPS de qualquer provedor, o que atende ao requisito de replicabilidade.
 
-### Firewall da Hostinger (opcional, não gerido pelo Ansible)
+### Firewall do provedor (obrigatório na VPS com tráfego web, não gerido pelo Ansible)
 
-A API da Hostinger permite regras a nível de hipervisor, que filtram antes do pacote chegar na VM. É uma camada extra legítima, mas **deliberadamente fora do Ansible**: seria específica da Hostinger e quebraria a portabilidade do repositório. Se for usada, é configuração manual documentada à parte.
+As portas que o k3s publica (`LoadBalancer`, `NodePort`) são desviadas por DNAT e pelas regras do `kube-proxy` antes do `ufw`, que portanto **não as filtra**. Quem restringe 80/443 à Cloudflare é o firewall do provedor (na Hostinger, regras no hipervisor), que nega o resto da entrada. **Não desligue.**
+
+Ele fica fora do Ansible por ser específico do provedor: em outro provedor, crie o equivalente antes de publicar qualquer serviço. Depois de mudar, confira de fora que só as portas esperadas respondem.
 
 ## Tailscale — a rede entre servidores
 
