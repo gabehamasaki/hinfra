@@ -16,6 +16,13 @@
     mode: "0644"
   notify: daemon-reload
 
+# Depois do 10-, para o valor efetivo nunca voltar a "yes": remove o ajuste feito à mão no host.
+- name: Remover o 20-claude-sandbox.conf (já coberto pelo 10-hardening.conf)
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ openbot_service }}.d/20-claude-sandbox.conf"
+    state: absent
+  notify: daemon-reload
+
 - name: Updater manual (R3) - drop-ins que neutralizam os serviços de update
   ansible.builtin.copy:
     dest: "/etc/systemd/system/{{ item.unit }}.d/10-manual-only.conf"

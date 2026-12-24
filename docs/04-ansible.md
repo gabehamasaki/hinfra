@@ -219,7 +219,7 @@ script -qec "ansible-playbook site.yml --check --diff --limit <host> --private-k
 script -qec "ansible-playbook site.yml --diff --limit <host> --private-key <chave>" /dev/null
 ```
 
-**OpenBot hospedado** (grupo `[openbot_hosts]`, role `openbot_host`): drop-in de endurecimento do `openbot.service` (ProtectSystem, BindPaths, InaccessiblePaths do k3s, IPAddressDeny dos CIDRs de pods/services, UMask) e updater só manual. O role nunca reinicia o serviço: depois de mudar o k3s ou o drop-in, `systemctl restart openbot` é um passo deliberado.
+**OpenBot hospedado** (grupo `[openbot_hosts]`, role `openbot_host`): drop-in de endurecimento do `openbot.service` (ProtectSystem, BindPaths, InaccessiblePaths do k3s, IPAddressDeny dos CIDRs de pods/services, UMask, `ProtectKernelTunables=no` para o `bwrap` montar `/proc`) e updater só manual. O role também remove o `20-claude-sandbox.conf`, se existir. O role nunca reinicia o serviço: depois de mudar o k3s ou o drop-in, `systemctl restart openbot` é um passo deliberado.
 
 **Registro no ArgoCD da vps-1** (`playbooks/register-external-cluster.yml`): cria o ServiceAccount `argocd-manager` no cluster novo e gera só um **SealedSecret** (token e CA nunca saem de `/dev/shm`). Commite o arquivo no repo privado de workloads, junto com o AppProject e a Application do cluster.
 
