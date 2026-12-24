@@ -63,7 +63,7 @@ sudo nft list set inet hinfra_pod_host seen_forward   # pod -> resto: origem . d
 sudo k3s kubectl get pods -A -o wide                  # de quem é cada IP de origem
 ```
 
-**Proteção:** a tabela só olha `cni*`/`flannel*`, então SSH e VPN não passam por ela. Antes de carregar, o playbook arma um timer que desfaz tudo em 10 minutos; ele só é cancelado depois de uma conexão SSH nova e do teste (`hinfra-pod-host-test`, um pod temporário sem NetworkPolicy). Se o teste falhar, desfaz na hora.
+**Proteção:** a tabela só olha `cni*`/`flannel*`, então SSH e VPN não passam por ela. Antes de carregar, o playbook arma um timer de volta de 10 minutos; ele só é cancelado depois de uma conexão SSH nova e do teste (`hinfra-pod-host-test`, um pod temporário sem NetworkPolicy). Se o teste falhar, volta na hora. Voltar é restaurar as regras anteriores ou, na primeira vez, remover a tabela. O boot só carrega regras que já passaram no teste.
 
 **Volta:** `pod_host_firewall_state: absent` e rodar de novo. À mão, no host:
 

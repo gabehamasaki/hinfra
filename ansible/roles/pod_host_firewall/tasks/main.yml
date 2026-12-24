@@ -13,6 +13,11 @@
         path: /etc/systemd/system/hinfra-pod-host.service
       register: pod_host_firewall_unit_file
 
+    - name: Cancelar uma volta pendente # noqa: command-instead-of-module
+      ansible.builtin.command: systemctl stop hinfra-pod-host-revert.timer
+      changed_when: false
+      failed_when: false
+
     - name: Desligar a unit (apaga a tabela)
       ansible.builtin.systemd_service:
         name: hinfra-pod-host.service
@@ -27,6 +32,8 @@
       loop:
         - /etc/systemd/system/hinfra-pod-host.service
         - /etc/hinfra/pod-host.nft
+        - /etc/hinfra/pod-host.applied.nft
+        - /usr/local/sbin/hinfra-pod-host-ctl
         - /usr/local/sbin/hinfra-pod-host-test
 
 - name: Instalar o filtro
@@ -81,23 +88,21 @@
         mode: "0644"
       register: pod_host_firewall_unit
 
-    - name: Script de teste
+    - name: Scripts de estado e de teste
       ansible.builtin.copy:
-        src: hinfra-pod-host-test
-        dest: /usr/local/sbin/hinfra-pod-host-test
+        src: "{{ item }}"
+        dest: "/usr/local/sbin/{{ item }}"
         owner: root
         group: root
         mode: "0755"
+      loop: [hinfra-pod-host-ctl, hinfra-pod-host-test]
 
-    - name: Ver se o filtro já está carregado e habilitado # noqa: command-instead-of-module
-      ansible.builtin.shell: |
-        systemctl is-active --quiet hinfra-pod-host.service &&
-        systemctl is-enabled --quiet hinfra-pod-host.service &&
-        nft list table inet hinfra_pod_host >/dev/null
-      register: pod_host_firewall_loaded
+    # Não roda em check mode: o script pode ainda não existir no host.
+    - name: Ver se falta aplicar
+      ansible.builtin.command: /usr/local/sbin/hinfra-pod-host-ctl needs-apply
+      register: pod_host_firewall_pending
       changed_when: false
-      failed_when: false
-      check_mode: false
+      when: not ansible_check_mode
 
     # include dinâmico: assim o meta reset_connection lá dentro respeita a condição.
     - name: Aplicar as regras
@@ -107,4 +112,4 @@
           tags: [pod_host_firewall]
       when:
         - not ansible_check_mode
-        - pod_host_firewall_rules is changed or pod_host_firewall_unit is changed or pod_host_firewall_loaded.rc != 0
+        - pod_host_firewall_unit is changed or pod_host_firewall_pending.stdout == 'yes'

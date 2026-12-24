@@ -62,8 +62,10 @@ echo "== observe"
 nft -f "$rules/observe.nft"
 for port in 22 6443 9100 10250; do expect open pod 192.168.77.1 "$port" "pod -> host $port"; done
 expect open pod 100.64.0.2 443 "pod -> outside"
-nft list set inet hinfra_pod_host seen_input | grep -q '192.168.77.2 . tcp . 9100' && echo "ok   seen_input recorded" || { echo "FAIL seen_input"; fail=1; }
-nft list set inet hinfra_pod_host seen_forward | grep -q '192.168.77.2 . 100.64.0.2 . tcp . 443' && echo "ok   seen_forward recorded" || { echo "FAIL seen_forward"; fail=1; }
+out=$(nft list set inet hinfra_pod_host seen_input) # sem pipe: com pipefail o grep -q derruba o nft
+grep -q '192.168.77.2 . tcp . 9100' <<<"$out" && echo "ok   seen_input recorded" || { echo "FAIL seen_input"; fail=1; }
+out=$(nft list set inet hinfra_pod_host seen_forward) # sem pipe: com pipefail o grep -q derruba o nft
+grep -q '192.168.77.2 . 100.64.0.2 . tcp . 443' <<<"$out" && echo "ok   seen_forward recorded" || { echo "FAIL seen_forward"; fail=1; }
 
 echo "== enforce (loaded twice: reload must be clean)"
 nft -f "$rules/enforce.nft"
@@ -82,7 +84,7 @@ expect open pod 192.168.77.1 9100 "pod -> host 9100"
 echo "== hinfra-pod-host-test (k3s simulated; probes run for real inside the pod namespace)"
 ip -n peer addr add 1.1.1.1/32 dev eth0
 ip route add 1.1.1.1/32 via 100.64.0.2
-printf '127.0.0.1 localhost\n192.168.88.1 kubernetes.default.svc.cluster.local\n' >/run/hosts
+printf '127.0.0.1 localhost\n192.168.88.1 kubernetes.default.svc.cluster.local\n1.1.1.1 one.one.one.one\n' >/run/hosts
 mount --bind /run/hosts /etc/hosts
 # Service "kubernetes": como no cluster, 443 vira 6443 no host antes do filtro.
 nft -f - <<'NFT'
@@ -108,5 +110,45 @@ script enforce && echo "ok   script passes with the filter" || { echo "FAIL scri
 nft -f "$rules/observe.nft"
 script observe && echo "ok   script passes in observe" || { echo "FAIL observe"; fail=1; }
 script enforce && { echo "FAIL script accepted an open host"; fail=1; } || echo "ok   script fails when nothing is blocked"
+
+echo "== hinfra-pod-host-ctl (systemctl simulated; nft real)"
+cat >/run/bin/systemctl <<'STUB'
+#!/bin/bash
+# cada unidade "ligada" é um arquivo em /run/units
+case "$1" in
+  is-active | is-enabled) [ -e "/run/units/$3" ] ;;
+  disable) rm -f "/run/units/$3" ;;
+esac
+STUB
+chmod +x /run/bin/systemctl
+mkdir -p /run/units /run/hinfra
+ctl() { HINFRA_DIR=/run/hinfra PATH=/run/bin:$PATH "$(dirname "$0")/../files/hinfra-pod-host-ctl" "$1"; }
+is() { # esperado obtido rótulo
+  if [ "$2" = "$1" ]; then echo "ok   $3"; else echo "FAIL $3: $2 (expected $1)"; fail=1; fi
+}
+nft delete table inet hinfra_pod_host
+cp "$rules/observe.nft" /run/hinfra/pod-host.nft
+is yes "$(ctl needs-apply)" "first run needs apply"
+nft -f /run/hinfra/pod-host.nft
+ctl commit
+touch /run/units/hinfra-pod-host.service
+is no "$(ctl needs-apply)" "nothing to do after commit"
+# interrompido depois de gravar as regras novas e antes de carregar
+cp "$rules/enforce.nft" /run/hinfra/pod-host.nft
+is yes "$(ctl needs-apply)" "interrupted run is not skipped"
+touch /run/units/hinfra-pod-host-revert.timer
+cp "$rules/observe.nft" /run/hinfra/pod-host.nft
+is yes "$(ctl needs-apply)" "pending revert is not skipped"
+rm /run/units/hinfra-pod-host-revert.timer
+# mudança que falha com enforce em uso: volta às regras anteriores
+cp "$rules/enforce.nft" /run/hinfra/pod-host.nft
+ctl commit
+nft -f "$rules/observe.nft"
+ctl revert >/dev/null
+expect blocked pod 192.168.77.1 9100 "revert keeps the previous enforce"
+# primeira vez que falha: não sobra tabela
+rm /run/units/hinfra-pod-host.service /run/hinfra/pod-host.applied.nft
+ctl revert >/dev/null
+expect open pod 192.168.77.1 9100 "revert on first apply removes the filter"
 
 exit "$fail"

@@ -47,6 +47,7 @@ expect() { # host porta esperado rótulo
 expect "$node_ip" 6443 open "apiserver on node IP"
 expect kubernetes.default.svc.cluster.local 443 open "DNS + apiserver service"
 expect 1.1.1.1 443 open "internet egress"
+expect one.one.one.one 443 open "external DNS"
 
 if [ "$mode" = enforce ]; then
   before=$(dropped)

@@ -15,16 +15,14 @@
           - systemd-run
           - --unit=hinfra-pod-host-revert
           - "--on-active={{ pod_host_firewall_revert_seconds }}s"
-          - /bin/sh
-          - -c
-          - systemctl disable --now hinfra-pod-host.service; nft delete table inet hinfra_pod_host
+          - /usr/local/sbin/hinfra-pod-host-ctl
+          - revert
       changed_when: true
 
-    - name: Carregar as regras
-      ansible.builtin.systemd_service:
-        name: hinfra-pod-host.service
-        state: restarted
-        daemon_reload: true
+    # Direto pelo nft: a unit (boot) só passa a usar estas regras depois do teste.
+    - name: Carregar as regras pedidas
+      ansible.builtin.command: nft -f /etc/hinfra/pod-host.nft
+      changed_when: true
 
     - name: Derrubar a conexão SSH atual
       ansible.builtin.meta: reset_connection
@@ -48,25 +46,29 @@
       ansible.builtin.debug:
         var: pod_host_firewall_test.stdout_lines
 
+    - name: Guardar as regras testadas
+      ansible.builtin.command: /usr/local/sbin/hinfra-pod-host-ctl commit
+      changed_when: true
+
     - name: Manter no boot
       ansible.builtin.systemd_service:
         name: hinfra-pod-host.service
         enabled: true
+        state: restarted
+        daemon_reload: true
 
     - name: Cancelar a volta automática
       ansible.builtin.systemd_service:
         name: hinfra-pod-host-revert.timer
         state: stopped
   rescue:
-    - name: Desfazer na hora # noqa: command-instead-of-module
-      ansible.builtin.shell: |
-        systemctl disable --now hinfra-pod-host.service
-        nft delete table inet hinfra_pod_host 2>/dev/null
-        true
+    - name: Voltar ao estado anterior
+      ansible.builtin.command: /usr/local/sbin/hinfra-pod-host-ctl revert
+      register: pod_host_firewall_revert
       changed_when: true
 
     - name: Falhar com o motivo
       ansible.builtin.fail:
         msg: >-
-          Filtro desfeito. Falhou em "{{ ansible_failed_task.name }}":
+          {{ pod_host_firewall_revert.stdout }}. Falhou em "{{ ansible_failed_task.name }}":
           {{ ansible_failed_result.stdout | default(ansible_failed_result.msg | default('')) }}

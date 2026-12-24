@@ -1,0 +1,43 @@
+#!/bin/sh
+# Estado do filtro. pod-host.nft é o que foi pedido; pod-host.applied.nft é o que já passou no
+# teste, e é o único que o boot carrega e a volta restaura.
+# Uso: hinfra-pod-host-ctl needs-apply|commit|revert
+set -eu
+dir=${HINFRA_DIR:-/etc/hinfra}
+candidate=$dir/pod-host.nft
+applied=$dir/pod-host.applied.nft
+unit=hinfra-pod-host.service
+
+case "${1:-}" in
+  needs-apply)
+    # compara com o que foi aplicado, não com o arquivo recém-escrito: uma execução
+    # interrompida no meio não pode deixar a seguinte verde sem carregar nada
+    if systemctl is-active --quiet hinfra-pod-host-revert.timer ||
+      ! cmp -s "$candidate" "$applied" ||
+      ! systemctl is-active --quiet "$unit" ||
+      ! systemctl is-enabled --quiet "$unit" ||
+      ! nft list table inet hinfra_pod_host >/dev/null 2>&1; then
+      echo yes
+    else
+      echo no
+    fi
+    ;;
+  commit)
+    cp "$candidate" "$applied.tmp"
+    mv "$applied.tmp" "$applied"
+    ;;
+  revert)
+    # com o filtro já em uso, volta às regras anteriores; na primeira vez, remove
+    if systemctl is-active --quiet "$unit" && [ -f "$applied" ] && nft -f "$applied"; then
+      echo "regras anteriores restauradas"
+    else
+      systemctl disable --now "$unit" 2>/dev/null || true
+      nft delete table inet hinfra_pod_host 2>/dev/null || true
+      echo "filtro removido"
+    fi
+    ;;
+  *)
+    echo "uso: $0 needs-apply|commit|revert" >&2
+    exit 2
+    ;;
+esac
