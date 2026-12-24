@@ -9,7 +9,8 @@ BindPaths=/home/openbot
 InaccessiblePaths={{ openbot_inaccessible_paths | join(' ') }}
 IPAddressDeny={{ openbot_ip_deny | join(' ') }}
 UMask=0077
-ProtectKernelTunables=yes
+# "no" de propósito: com "yes" o bwrap (sandbox dos agentes) não consegue montar /proc.
+ProtectKernelTunables=no
 {% if openbot_kube_access | bool %}
 # kubectl so enxerga o kubeconfig proprio (SA openbot-operator); nunca procura o k3s.yaml admin.
 Environment=KUBECONFIG={{ openbot_kube_home }}/.kube/config
